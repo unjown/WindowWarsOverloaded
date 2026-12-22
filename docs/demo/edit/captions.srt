@@ -1,0 +1,128 @@
+1
+00:00:00,369 --> 00:00:02,994
+Every hackathon, I face the same problem:
+
+2
+00:00:02,994 --> 00:00:05,894
+too many tasks, limited computer resources,
+
+3
+00:00:05,894 --> 00:00:07,840
+and a deadline that never stops.
+
+4
+00:00:08,405 --> 00:00:11,480
+Window Wars: Overloaded turns that experience
+
+5
+00:00:11,480 --> 00:00:13,955
+into a first-person action roguelite,
+
+6
+00:00:13,955 --> 00:00:15,380
+where a failed build pulls you
+
+7
+00:00:15,380 --> 00:00:16,824
+inside your own computer.
+
+8
+00:00:17,588 --> 00:00:20,298
+Your workload becomes physical cargo.
+
+9
+00:00:20,788 --> 00:00:22,663
+Carry more to finish faster,
+
+10
+00:00:22,663 --> 00:00:24,863
+but every extra item makes movement
+
+11
+00:00:24,863 --> 00:00:26,348
+and combat harder.
+
+12
+00:00:26,838 --> 00:00:28,738
+Drop your workload, fight back,
+
+13
+00:00:28,738 --> 00:00:30,577
+or risk carrying everything.
+
+14
+00:00:31,618 --> 00:00:34,928
+Limited memory becomes a survival mechanic.
+
+15
+00:00:35,493 --> 00:00:38,193
+Shut down unnecessary processes,
+
+16
+00:00:38,193 --> 00:00:41,068
+recover resources, and fight memory leaks
+
+17
+00:00:41,068 --> 00:00:43,408
+before your system becomes overloaded.
+
+18
+00:00:44,573 --> 00:00:46,348
+AI assistants can help,
+
+19
+00:00:46,348 --> 00:00:49,633
+but they consume time, memory, or credits.
+
+20
+00:00:50,098 --> 00:00:52,798
+You also have to verify their outputs
+
+21
+00:00:52,798 --> 00:00:54,473
+instead of blindly trusting
+
+22
+00:00:54,473 --> 00:00:56,251
+every generated solution.
+
+23
+00:00:57,566 --> 00:00:59,891
+Every run offers different upgrades
+
+24
+00:00:59,891 --> 00:01:01,526
+and optional features.
+
+25
+00:01:01,966 --> 00:01:04,966
+The challenge is deciding what actually helps
+
+26
+00:01:04,966 --> 00:01:07,510
+and what becomes unnecessary scope creep.
+
+27
+00:01:08,609 --> 00:01:11,109
+Finally, fight through the failing system,
+
+28
+00:01:11,109 --> 00:01:12,984
+protect your completed build,
+
+29
+00:01:12,984 --> 00:01:14,559
+and reach the submission terminal
+
+30
+00:01:14,559 --> 00:01:16,143
+before time runs out.
+
+31
+00:01:21,539 --> 00:01:24,139
+Because a working project submitted on time
+
+32
+00:01:24,139 --> 00:01:26,672
+beats a perfect project that never ships.
+

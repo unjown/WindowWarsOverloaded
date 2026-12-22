@@ -1,0 +1,8 @@
+﻿8|TOO MANY TASKS. ONE DEADLINE.|Every hackathon, I face the same problem: / too many tasks, limited computer resources, / and a deadline that never stops.
+9|OPERATION SHIP|Window Wars: Overloaded turns that experience / into a first-person action roguelite, / where a failed build pulls you / inside your own computer.
+14|CARRY MORE. RISK MORE.|Your workload becomes physical cargo. / Carry more to finish faster, / but every extra item makes movement / and combat harder. / Drop your workload, fight back, / or risk carrying everything.
+13|MANAGE YOUR RAM|Limited memory becomes a survival mechanic. / Shut down unnecessary processes, / recover resources, and fight memory leaks / before your system becomes overloaded.
+13|DELEGATE. VERIFY. OPTIMIZE.|AI assistants can help, / but they consume time, memory, or credits. / You also have to verify their outputs / instead of blindly trusting / every generated solution.
+11|JUST ONE MORE FEATURE?|Every run offers different upgrades / and optional features. / The challenge is deciding what actually helps / and what becomes unnecessary scope creep.
+13|SHIP BEFORE THE DEADLINE|Finally, fight through the failing system, / protect your completed build, / and reach the submission terminal / before time runs out.
+7|WINDOW WARS: OVERLOADED|Because a working project submitted on time / beats a perfect project that never ships.

@@ -1,0 +1,85 @@
+{
+    "version": 1,
+    "mode": "quick",
+    "project": {
+        "name": "Window Wars: Overloaded",
+        "source": {
+            "kind": "local",
+            "path": "."
+        },
+        "repo_url": "https://github.com/unjown/WindowWarsOverloaded",
+        "app_url": "https://unjown.github.io/WindowWarsOverloaded/",
+        "login": {
+            "needed": false,
+            "user_env": "UNVEO_LOGIN_USER",
+            "password_env": "UNVEO_LOGIN_PASSWORD"
+        }
+    },
+    "limit_s": 88,
+    "min_s": 85,
+    "language": "en",
+    "focus": "product",
+    "captions": "burned",
+    "resolution": "1080p",
+    "voice": {
+        "provider": "kokoro",
+        "voice_id": "af_heart",
+        "rate": "-10%"
+    },
+    "palette": {
+        "name": "project",
+        "tokens": {
+            "bg": "#08121c",
+            "surface": "#10222e",
+            "ink": "#f6ffff",
+            "muted": "#98acbd",
+            "accent": "#64ffca",
+            "accent2": "#ffb654",
+            "good": "#16a34a",
+            "bad": "#dc2626"
+        }
+    },
+    "header": {
+        "title": "Window Wars: Overloaded",
+        "event": "LARPATHON",
+        "team": ""
+    },
+    "close": {
+        "impact_line": "Because a working project submitted on time beats a perfect project that never ships.",
+        "links": [
+            {
+                "label": "Play now",
+                "url": "https://unjown.github.io/WindowWarsOverloaded/"
+            }
+        ],
+        "extra_line": ""
+    },
+    "capture_enabled": true,
+    "captions_position": "over",
+    "understanding": {
+        "pages": [
+            "Build Failed",
+            "Dispatch",
+            "Workspace",
+            "Memory Bank",
+            "AI Processing Center",
+            "Upgrades and PATCH",
+            "Deployment Core",
+            "Shipped It"
+        ],
+        "journey": [
+            "Build Failed",
+            "Dispatch",
+            "Workspace",
+            "Memory Bank",
+            "AI Processing Center",
+            "Upgrades and PATCH",
+            "Deployment Core",
+            "Shipped It"
+        ],
+        "field": "LARPATHON",
+        "problem": "Scope creep and limited resources under a hackathon deadline",
+        "product": "Operation Ship",
+        "pitch": "A developer trapped inside a failed build fights to submit it on time. Every extra task becomes weight to carry."
+    }
+}
