@@ -29,7 +29,7 @@ C0DEX: Next stop: the Memory Bank. Let's find out what's eating your RAM.`
     {
         name: 'Memory Bank', title: 'Not Responding', guide: 'CACHE', color: '#55bcff',
         missions: ['Background Activity', 'Memory Recovery', 'Cooling Failure', 'Memory Leak'],
-        boss: 'Memory Leak', seconds: 22, cargo: 'RAM', count: 1,
+        boss: 'Memory Leak', seconds: 0, cargo: 'RAM', count: 1,
         optional: ['Task Manager', 'Emergency Cleanup', 'Keep Everything Open'],
         opening: `CACHE: Welcome to the Memory Bank. Please ignore the alarm. It's been doing that all morning.
 CACHE: Your available memory is disappearing faster than I can recover it.
@@ -40,7 +40,7 @@ C0DEX: We can process the project now. Let's get some assistance.`
     {
         name: 'AI Processing Center', title: 'Rate Limited', guide: 'PROXY', color: '#c593ff',
         missions: ['Out of Credits', 'Delegate', 'Trust but Verify', 'Hallucination Engine'],
-        boss: 'Hallucination Engine', seconds: 20, cargo: 'Signed', count: 2,
+        boss: 'Hallucination Engine', seconds: 0, cargo: 'Signed', count: 2,
         optional: ['Free Tier Only', 'Context Recovery', 'Second Opinion'],
         opening: `PROXY: Welcome! I have generated several solutions to your problem.
 C0DEX: How many of them work?
@@ -53,7 +53,7 @@ C0DEX: Compatibility checks passed. We can proceed to deployment.`
     {
         name: 'Deployment Core', title: 'Ship It', guide: 'C0DEX', color: '#ff644e',
         missions: ['Release Candidate', 'Deployment Failure', 'The Deadline', 'Ship It'],
-        boss: 'The Deadline', seconds: 25, cargo: 'Release', count: 2, optional: [],
+        boss: 'The Deadline', seconds: 0, cargo: 'Release', count: 2, optional: [],
         opening: `C0DEX: This is it. The final upload terminal.
 C0DEX: We have enough to submit. Anything else is optional.
 PATCH: Technically, there's still time for—

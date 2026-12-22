@@ -36,8 +36,11 @@ function objective(run: Run){
     }
     if(!mission.compiling) return 'E at compiler / defend within 9 m';
     if(run.boss?.alert) return run.boss.alert;
+    if(run.operations.shutdownGoal) return 'Emergency shutdown ' + (3 - run.operations.emergency.size) + '/3 / shield active';
     if(run.boss?.enemy.shielded) return 'Install ' + run.keyTag + ' at terminal';
-    if(run.buildReady) return run.final ? (run.operations.extracting ? 'Extract / submit final build' : 'Recover build at entrance') : 'Recover build / carry to dock';
+    if(run.final && run.buildReady) return run.cargo.stack.some(item => item.tag === 'Build') ? 'Extract / carry build to Submit' : 'Extract / recover build';
+    if(run.buildReady) return 'Recover build / carry to dock';
+    if(run.sector) return 'Defeat ' + run.area.boss;
     return 'Compile ' + Math.floor(mission.elapsed / run.area.seconds * 100) + '% / ' +
         (mission.elapsed >= run.area.seconds ? 'Defeat boss' : 'Stay within 9 m');
 }
@@ -89,7 +92,7 @@ export function hud(run: Run){
         else if(player.position.x > 2.4) tip = '1   Repeater    2   Sidearm';
     }else if(run.stage === 2 && run.byCompiler && !mission.compiling && (!run.sector || run.ready)) tip = ['E   Begin compilation', 'E   Restore memory', 'E   Verify modules', 'E   Start deployment'][run.sector];
     else if(run.stage < 2 && run.cleared && !tip && !cargo.weight && !mission.fulfilled) tip = 'Gold rings mark cargo / E to collect';
-    if(run.boss?.enemy.shielded && cargo.mode){
+    if(run.sector !== 1 && run.boss?.enemy.shielded && cargo.mode){
         tip = cargo.stack.some(i => i.tag === run.keyTag) ? (run.byCompiler ? 'E   Install fuse' : 'Bring fuse to compiler') : 'Q   Free hands for fuse';
     }
     if(run.final && !run.boss && cargo.atDock && cargo.stack.length) tip = 'E   Assemble release';
@@ -101,6 +104,7 @@ export function hud(run: Run){
     if(run.sector === 1 && cargo.atDock && cargo.stack.some(item => item.tag === 'RAM')) tip = 'Bring RAM to Cooling';
     if(run.operations.prompt) tip = run.operations.prompt;
     if(run.sector === 2 && cargo.near()?.tag === 'Signed' && run.operations.protectedTime >= 12) tip = 'E   Verify signed module';
+    if(run.final && run.buildReady && !mission.submitted && cargo.atDock && cargo.stack.some(i => i.tag === 'Build')) tip = 'E   Submit completed build';
     write('prompt', tip);
 }
 

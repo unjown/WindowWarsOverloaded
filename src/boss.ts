@@ -5,6 +5,9 @@ import { Controller, up } from './motion';
 
 const ring = new T.RingGeometry(2.35, 2.55, 48);
 const warning = new T.MeshBasicMaterial({ color: 0xff4925, side: T.DoubleSide });
+const caution = new T.MeshBasicMaterial({ color: 0xffbf39, side: T.DoubleSide });
+const hot = new T.MeshBasicMaterial({ color: 0xff3924, transparent: true, opacity: 0.64 });
+const disc = new T.CircleGeometry(1.55, 40);
 const shield = new T.TorusGeometry(1.08, 0.037, 6, 40);
 export const bossHealth = 62;
 
@@ -14,6 +17,11 @@ export class SystemCrash{
     timer = 2;
     pattern = 0;
     hazards: { mesh: T.Mesh, life: number }[] = [];
+    private layers: T.Mesh[] = [];
+    private siren?: T.PointLight;
+    private alarmTime = 0;
+    private laneTime = 0;
+    private danger = new T.Mesh(disc, hot);
     leech = false;
     dropped = false;
     fused = false;
@@ -27,14 +35,60 @@ export class SystemCrash{
         mesh.scale.setScalar(1.55);
         this.enemy.radius *= 1.55;
         this.enemy.hp = bossHealth;
-        for(const angle of [-0.55, 0.55]){
+        for(const angle of sector === 1 ? [-0.85, 0, 0.85] : [-0.55, 0.55]){
             const halo = new T.Mesh(shield, warning);
             halo.rotation.y = angle;
             mesh.add(halo);
+            this.layers.push(halo);
         }
         this.zone.rotation.x = -Math.PI / 2;
         this.zone.visible = false;
         live.add(this.zone);
+    }
+
+    setProtection(count: number){
+        this.enemy.shielded = count > 0;
+        this.layers.forEach((layer, index) => layer.visible = index < count);
+    }
+
+    startExtraction(){
+        this.siren = new T.PointLight(0xff321b, 0, 12);
+        this.zone.material = caution;
+        this.zone.scale.setScalar(0.64);
+        this.danger.rotation.x = -Math.PI / 2;
+        this.danger.visible = false;
+        this.live.add(this.siren, this.danger);
+        this.alert = '';
+        beep(740, 0.32);
+    }
+
+    extractionStep(dt: number, carrying: boolean){
+        if(!this.siren) return;
+        this.alarmTime += dt;
+        const pulse = Math.sin(this.alarmTime * Math.PI);
+        this.siren.intensity = 115 + pulse * 88;
+        this.siren.position.set(0, 3.8, this.player.position.z);
+        if(this.alarmTime < 8 && this.alarmTime % 1 < dt) beep(pulse > 0 ? 620 : 820, 0.28, 0.04);
+        if(!carrying) return;
+        this.laneTime += dt;
+        // One side at a time, with the opposite lane always open.
+        const cycle = Math.floor(this.laneTime / 3.6);
+        const age = this.laneTime % 3.6;
+        const x = cycle % 2 ? -1.45 : 1.45;
+        const z = cycle % 2 ? -2.2 : 2.2;
+        this.zone.position.set(x, 0.07, z);
+        this.danger.position.copy(this.zone.position);
+        this.zone.visible = age < 1.35;
+        this.danger.visible = age >= 1.35 && age < 3;
+        if(this.danger.visible && this.player.position.distanceTo(this.danger.position) < 1.55){
+            this.combat.hurt(6, this.danger.position);
+        }
+    }
+
+    stopExtraction(){
+        this.siren?.removeFromParent();
+        this.danger.removeFromParent();
+        this.zone.visible = false;
     }
 
     step(dt: number){

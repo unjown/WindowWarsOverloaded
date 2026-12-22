@@ -233,6 +233,7 @@ addEventListener('keydown', e => {
 });
 
 function step(dt: number){
+    if(run.mission.submitted && run.choices.length) return showReward();
     if(!run.sector) gates(run.stage, dt, run.sealed);
     const falling = player.lift < -3;
     if(player.step(dt, cargo.weight * run.build.effect('light'))) sound('jump_a');
@@ -241,23 +242,26 @@ function step(dt: number){
     combat.equip(cargo.mode);
     combat.step(dt, run.time);
     run.step(dt);
-    if(run.choices.length){
-        state = 'upgrade';
-        firing = false;
-        keys.clear();
-        $('hud').hidden = true;
-        document.exitPointerLock();
-        showChoices(run, () => {
-            state = 'pause';
-            if(run.mission.submitted || run.transitioning) completeSector();
-            else{
-                menu();
-                request(false);
-            }
-        });
-    }else if(combat.hp <= 0 || run.time <= 0){
+    if(run.choices.length) return showReward();
+    if(combat.hp <= 0 || run.time <= 0){
         menu(run.mission.submitted ? 'Overtime complete' : combat.hp <= 0 ? 'Process terminated' : 'Deadline missed');
     }
+}
+
+function showReward(){
+    state = 'upgrade';
+    firing = false;
+    keys.clear();
+    $('hud').hidden = true;
+    document.exitPointerLock();
+    showChoices(run, () => {
+        state = 'pause';
+        if(run.mission.submitted || run.transitioning) completeSector();
+        else{
+            menu();
+            request(false);
+        }
+    });
 }
 
 function syncCamera(){

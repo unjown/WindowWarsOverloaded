@@ -42,6 +42,7 @@ export class Run{
         if(this.boss) return;
         this.mission.compiling = true;
         this.boss = new SystemCrash(this.combat, this.player, this.live, this.sector);
+        if(this.sector === 1) this.operations.startEmergency();
         this.bonusTimer = 9;
     }
 
@@ -133,7 +134,7 @@ export class Run{
             mission.status[0] = 'available';
             return;
         }
-        if(this.boss?.enemy.shielded && this.byCompiler){
+        if(this.sector !== 1 && this.boss?.enemy.shielded && this.byCompiler){
             const fuse = cargo.stack.findIndex(item => item.tag === this.keyTag);
             if(fuse >= 0){
                 cargo.stack.splice(fuse, 1);
@@ -162,6 +163,10 @@ export class Run{
             }
         }
         combat.score += cargo.interact();
+        if(this.final && this.buildReady && mission.fulfilled && !mission.submitted){
+            this.boss?.stopExtraction();
+            this.completeStage();
+        }
     }
 
     choose(upgrade: Upgrade){
@@ -187,6 +192,7 @@ export class Run{
         this.cleared = false;
         this.resources.peak = false;
         this.resources.parasites = 0;
+        this.resources.shutdownRam = 0;
         this.quests.sideTargets = [];
         this.quests.contract = this.quests.pressure = false;
         this.live.clear();
@@ -255,6 +261,10 @@ export class Run{
             return;
         }else if(this.boss){
             const wasShielded = this.boss.enemy.shielded;
+            if(this.final && this.boss.dropped){
+                this.boss.extractionStep(dt, this.operations.extracting);
+                return;
+            }
             this.boss.step(dt);
             if(this.boss.leech){
                 this.resources.parasites = Math.min(2, this.resources.parasites + 1);
@@ -272,6 +282,11 @@ export class Run{
             }
             if(player.position.distanceTo(compiler) <= 9) mission.elapsed = Math.min(this.area.seconds, mission.elapsed + dt);
             if(this.buildReady && !this.boss.dropped){
+                if(this.final){
+                    this.time = Math.max(40, this.time);
+                    this.boss.startExtraction();
+                    this.quests.say('C0DEX: Build ready at the entrance. Take it to Submit. Avoid amber circles before they turn red.');
+                }
                 this.boss.dropped = true;
                 this.cleared = true;
                 if(!this.sector || this.final) cargo.add(2, this.final ? 0 : -1.8, this.final ? 8 : -5.6, 'Build');
@@ -279,7 +294,13 @@ export class Run{
                 beep(840);
             }
         }
-        if(!this.cleared || !mission.fulfilled) return;
+        if(this.cleared && mission.fulfilled) this.completeStage();
+    }
+
+    private completeStage(){
+        const { mission, combat } = this;
+        const i = this.stage;
+        if(mission.status[i] !== 'active') return;
         mission.status[i] = 'completed';
         if(i === 2){
             if(this.sector === 2 && !this.resources.spent) this.quests.reward('Free Tier Only');
@@ -316,6 +337,8 @@ export class Run{
             if(this.stage === 2 && Math.abs(p.x) > 6.7) return ['Core', new Vector3(Math.sign(p.x) * 6, 0, -6)];
             return ['Enter', this.stage === 2 ? compiler : new Vector3(this.stage ? 7 : -7, 0, 6)];
         }
+        const shutdown = this.operations.shutdownGoal;
+        if(shutdown) return shutdown;
         if(this.boss?.enemy.shielded){
             const fuse = cargo.items.find(item => item.tag === this.keyTag);
             return fuse ? [this.keyTag, fuse.mesh.position] : ['Insert', compiler];
@@ -338,6 +361,7 @@ export class Run{
             const target = this.combat.enemies.find(e => !e.optional);
             if(target) return ['Hostile', target.mesh.position];
         }
+        if(this.sector && this.boss && !this.buildReady) return ['Boss', this.boss.enemy.mesh.position];
         if(this.stage === 2 && !this.buildReady) return [['Compile', 'Restore', 'Verify', 'Deploy'][this.sector], compiler];
         if(mission.overtime && !cargo.mode){
             const feature = cargo.items.find(item => item.tag === 'Feature');

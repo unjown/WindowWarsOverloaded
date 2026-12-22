@@ -2,7 +2,7 @@ import { Group, Vector3 } from 'three';
 import { friendly } from './friendly';
 import { beep } from './assets';
 import { startingRam } from './campaign';
-import { Controller, clear } from './motion';
+import { Controller, clear, keys } from './motion';
 import { Cargo } from './cargo';
 import { Combat } from './combat';
 
@@ -10,6 +10,7 @@ const assistants = ['Off', 'Free', 'Local', 'Premium'];
 export class Resources{
     capacity = startingRam;
     parasites = 0;
+    shutdownRam = 0;
     credits = 0;
     spent = 0;
     mode = 0;
@@ -24,7 +25,7 @@ export class Resources{
     }
 
     get used(){
-        return this.combat.enemies.filter(e => !e.boss && e.hp > 0).length * 1.5 +
+        return this.shutdownRam + this.combat.enemies.filter(e => !e.boss && e.hp > 0).length * 1.5 +
             this.cargo.stack.reduce((n, item) => n + item.kind, 0) + this.parasites * 2 + (this.mode === 2 ? 2 : 0);
     }
 
@@ -48,7 +49,9 @@ export class Resources{
     step(dt: number, live: Group){
         const high = this.used >= this.capacity * 0.75;
         this.peak ||= high;
-        if(high && this.cargo.weight && this.player.velocity.length() > 5.5) this.cargo.danger += dt * 2;
+        const carryingBuild = this.cargo.stack.some(item => item.tag === 'Build');
+        const rushing = carryingBuild ? keys.has('ShiftLeft') : this.player.velocity.length() > 5.5;
+        if(high && this.cargo.weight && rushing && this.player.velocity.length() > 0.5) this.cargo.danger += dt * 2;
         if(this.mode === 3 && (this.premium -= dt) <= 0) this.mode = 0;
         if(this.combat.escort){
             this.drone.visible = true;

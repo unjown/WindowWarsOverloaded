@@ -19,9 +19,7 @@ export const stations = [
 const encounters: Role[][] = [
     [], ['leech', 'firewall'], ['thief', 'support', 'turret'], ['firewall', 'crawler', 'bug']
 ];
-const defense: Role[][] = [
-    ['crawler', 'bug'], ['leech', 'firewall'], ['support', 'bug'], ['crawler', 'firewall']
-];
+const shutdownStations = stations.filter(s => s.action === 'shutdown');
 
 export class Operations{
     used = new Set<string>();
@@ -30,13 +28,26 @@ export class Operations{
     protectedTime = 0;
     defending = false;
     repaired = false;
-    recovery = 0;
+    emergency = new Set(shutdownStations);
     extracting = false;
 
     constructor(private run: Run){}
 
     get remaining(){
         return this.run.combat.enemies.filter(e => !e.optional && e.hp > 0);
+    }
+
+    get shutdownGoal(): [string, Vector3] | undefined{
+        if(this.run.sector !== 1 || !this.run.boss || !this.emergency.size) return;
+        const station = [...this.emergency][0];
+        return [station.name, new Vector3(station.x, 0, station.z)];
+    }
+
+    startEmergency(){
+        for(const station of this.emergency) this.used.delete(station.name);
+        this.run.resources.shutdownRam = this.emergency.size * 2;
+        this.run.boss!.setProtection(this.emergency.size);
+        this.run.quests.say('CACHE: Memory Leak restarted all three consoles. Shut them down with E.');
     }
 
     get shutdowns(){
@@ -80,6 +91,7 @@ export class Operations{
 
     get prompt(){
         const { sector, byCompiler, cargo, boss, mission } = this.run;
+        if(this.shutdownGoal && this.station?.action === 'shutdown') return 'E   ' + this.station.name + ' / release 2 GB';
         if(boss || mission.overtime) return '';
         const station = this.station;
         if(station){
@@ -87,7 +99,7 @@ export class Operations{
             return 'E   ' + station.name;
         }
         if(sector === 2 && cargo.near()?.tag === 'Signed') return this.protectedTime < 12 ? 'Protect the assistant first' : 'E   Verify signed module';
-        if(sector && byCompiler && !this.recovery){
+        if(sector && byCompiler){
             if(sector === 1 && !this.repaired) return this.shutdowns < 3 ? 'Shut down all three processes' : 'E   Install heavy RAM / repair cooling';
             if(this.ready) return sector === 3 ? 'E   Repair upload link' : 'E   Start verification';
         }
@@ -99,9 +111,14 @@ export class Operations{
         const station = this.station;
         if(station){
             if(station.action === 'shutdown'){
-                const target = this.turrets[stations.filter(s => s.action === 'shutdown').indexOf(station)];
-                target.hp = 0;
-                quests.say(station.name + ' / process stopped');
+                if(this.run.boss && this.emergency.delete(station)){
+                    resources.shutdownRam = this.emergency.size * 2;
+                    this.run.boss.setProtection(this.emergency.size);
+                    quests.say(this.emergency.size ? station.name + ' offline / 2 GB freed' : 'Memory Leak exposed / open fire');
+                }else{
+                    this.turrets[shutdownStations.indexOf(station)].hp = 0;
+                    quests.say(station.name + ' / process stopped');
+                }
             }else if(station.action === 'assist'){
                 if(!mission.delivered.has('Credit')) return true;
                 if(!resources.mode) resources.toggle(1);
@@ -150,16 +167,13 @@ export class Operations{
             this.repaired = true;
         }
         if(!this.ready || sector === 2) return false;
-        if(!this.recovery){
-            this.recovery = 8;
-            this.run.encounters.spawn(2, 2, true, defense[sector]);
-            beep(740);
-        }
+        this.run.beginBoss();
+        beep(740);
         return true;
     }
 
     step(dt: number){
-        const { combat, sector, mission, resources, quests, player } = this.run;
+        const { combat, sector, mission, resources, quests } = this.run;
         if(combat.attached){
             resources.parasites = Math.min(2, resources.parasites + combat.attached);
             combat.attached = 0;
@@ -190,20 +204,15 @@ export class Operations{
                 }
             }
         }
-        if(this.recovery > 0 && player.position.distanceTo(compiler) < 9){
-            this.recovery = Math.max(0, this.recovery - dt);
-            if(!this.recovery) this.run.beginBoss();
-        }
-        if(this.run.final && !this.extracting && this.run.cargo.stack.some(i => i.tag === 'Build')){
+        if(this.run.final && !mission.submitted && !this.extracting && this.run.cargo.stack.some(i => i.tag === 'Build')){
             this.extracting = true;
-            this.run.encounters.spawn(2, 3, true, ['crawler', 'turret', 'leech']);
+            this.run.encounters.spawn(2, 3, true, ['crawler', 'bug', 'leech']);
             quests.say('Extract now / carry the build to Submit');
         }
     }
 
     get status(){
         const { sector, mission, combat, collected, area } = this.run;
-        if(this.recovery) return 'Defend within 9 m / ' + Math.ceil(this.recovery) + 's';
         if(sector === 1){
             if(this.shutdowns < 3) return 'Shutdown or destroy turrets ' + this.shutdowns + '/3';
             return 'Carry heavy RAM to Cooling';
@@ -225,7 +234,7 @@ export class Operations{
         if(sector === 1){
             const i = this.turrets.findIndex(e => e.hp > 0);
             if(i >= 0){
-                const s = stations.filter(s => s.action === 'shutdown')[i];
+                const s = shutdownStations[i];
                 return [s.name, new Vector3(s.x, 0, s.z)];
             }
             if(cargo.stack.some(item => item.tag === 'RAM')) return ['Cooling', compiler];
