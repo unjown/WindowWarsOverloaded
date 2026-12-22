@@ -1,0 +1,11 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Window Wars: Overloaded</title>
+<style>
+body{margin:0;overflow:hidden;background:#253547;color:#253547;font:600 15px "Trebuchet MS",sans-serif}
+#hud,#tip{position:fixed;left:16px;background:#E9EDF0;padding:10px 14px;border-left:5px solid #527FA5}
+#hud{top:16px;white-space:pre;line-height:1.6}#tip{bottom:16px}
+#menu{position:fixed;inset:0;display:grid;place-content:center;gap:14px;text-align:center;background:#253547e6;color:#E9EDF0;white-space:pre-line}
+#menu[hidden]{display:none}h1{font-size:44px;margin:0}button{font:inherit;padding:12px 28px;border:0;background:#399A82;color:#fff;cursor:pointer}
+</style>
+<div id="hud"></div><div id="tip"></div><div id="menu"><h1>Window Wars: Overloaded</h1><p id="msg">Deliver 20 units of work before the deadline.
+Everything you carry slows you down.</p><button id="go">Clock in</button></div>
+<script type="module" src="/src/main.ts"></script>
