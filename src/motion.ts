@@ -1,14 +1,16 @@
-﻿import { Box3, Ray, Vector3 as Vec } from 'three';
+import { Box3, Ray, Vector3 as Vec } from 'three';
 
 const solids: Box3[] = [];
 export function solid(x: number, z: number, width: number, depth: number, height = 6){
-    solids.push(new Box3(new Vec(x - width / 2, 0, z - depth / 2), new Vec(x + width / 2, height, z + depth / 2)));
+    const box = new Box3(new Vec(x - width / 2, 0, z - depth / 2), new Vec(x + width / 2, height, z + depth / 2));
+    solids.push(box);
+    return box;
 }
 
 export function collide(p: Vec, radius: number){
     let touched = false;
     for(const { min, max } of solids){
-        if(p.y >= max.y) continue;
+        if(min.y > 0 || p.y >= max.y) continue;
         const dx = p.x - (min.x + max.x) / 2, dz = p.z - (min.z + max.z) / 2;
         const ox = (max.x - min.x) / 2 + radius - Math.abs(dx);
         const oz = (max.z - min.z) / 2 + radius - Math.abs(dz);
@@ -24,6 +26,7 @@ const point = new Vec();
 export function range(ray: Ray, padding = 0){
     let distance = Infinity;
     for(const box of solids){
+        if(box.min.y > 0) continue;
         const bounds = padding ? box.clone().expandByScalar(padding) : box;
         if(ray.intersectBox(bounds, point)) distance = Math.min(distance, ray.origin.distanceTo(point));
     }
@@ -38,6 +41,10 @@ export function clear(a: Vec, b: Vec, padding = 0){
 const cells: Vec[] = [];
 const links = new Map<Vec, Vec[]>(), next = new Map<Vec, Vec>();
 export function buildPaths(){
+    cells.length = 0;
+    links.clear();
+    next.clear();
+    destination = undefined;
     for(let x = -17; x <= 17; x++){
         for(let z = -11; z <= 11; z++){
             const cell = new Vec(x, 0, z);
@@ -51,7 +58,7 @@ function nearest(p: Vec){
     return cells.reduce((best, v) => p.distanceToSquared(v) < p.distanceToSquared(best) ? v : best);
 }
 
-let destination: Vec;
+let destination: Vec | undefined;
 export function waypoint(p: Vec, goal: Vec){
     if(clear(p, goal, 0.45)) return goal;
     const root = nearest(goal);

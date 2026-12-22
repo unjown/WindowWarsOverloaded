@@ -1,43 +1,43 @@
-﻿import { Group, Mesh, MeshBasicMaterial, RingGeometry, Vector3 as Vec } from 'three';
+import { Group, Mesh, MeshBasicMaterial, RingGeometry, Vector3 as Vec } from 'three';
 import { CARGO, MAX_STACK } from './config';
 import { beep, crates, model } from './assets';
 import { Controller, clear, collide } from './motion';
-import { dock } from './world';
+import { Build } from './upgrades';
 
-type Item = { kind: number, mesh: Group, v: Vec, lock: number, thrown: boolean, damaged: boolean };
+type Item = { tag: string, home: Vec, age: number, kind: number, mesh: Group, v: Vec, lock: number, thrown: boolean, damaged: boolean };
 const ring = new RingGeometry(0.69, 0.73, 40, 1, 0, 1.34);
 const signal = new MeshBasicMaterial({ color: 0xffc455 });
-const stock = [[0, 0, 6], [0, -1, 2], [1, 1, 4], [2, -2, -2], [0, 2, -5],
-    [2, -12, 5], [1, -12, -5], [0, -10, 0], [2, 12, -6], [1, 12, 6], [0, 10, 0]];
+const bonus = new MeshBasicMaterial({ color: 0x62ffbc });
 export const modes = ['Backpack', 'Sidearm only', 'Both hands'];
 export class Cargo{
     items: Item[] = [];
     stack: Item[] = [];
     danger = 0;
-    done = 0;
-    restock = 0;
+    terminal = new Vec(100, 0, 100);
 
-    constructor(private live: Group, private player: Controller){
-        this.stockShelves();
+    constructor(private live: Group, private player: Controller, private build: Build){}
+
+    add(kind: number, x: number, z: number, tag = CARGO[kind].name){
+        const [w, h, d] = CARGO[kind].size;
+        const mesh = new Group();
+        mesh.add(model(crates[kind], w, h, d));
+        for(let i = 0; i < 4; i++){
+            const arc = new Mesh(ring, tag === 'Feature' ? bonus : signal);
+            arc.rotation.set(-Math.PI / 2, 0, i * Math.PI / 2);
+            arc.scale.setScalar(w + 0.11);
+            arc.position.y = 0.012 - h / 2;
+            mesh.add(arc);
+        }
+        mesh.position.set(x, h / 2, z);
+        this.live.add(mesh);
+        this.items.push({ tag, home: mesh.position.clone(), age: 0, kind, mesh, v: new Vec(), lock: 0, thrown: false, damaged: false });
     }
 
-    stockShelves(){
-        for(const [kind, x, z] of stock){
-            if(this.items.some(i => Math.hypot(i.mesh.position.x - x, i.mesh.position.z - z) < 1)) continue;
-            const [w, h, d] = CARGO[kind].size;
-            const mesh = new Group();
-            mesh.add(model(crates[kind], w, h, d));
-            for(let i = 0; i < 4; i++){
-                const arc = new Mesh(ring, signal);
-                arc.rotation.set(-Math.PI / 2, 0, i * Math.PI / 2);
-                arc.scale.setScalar(w + 0.11);
-                arc.position.y = 0.012 - h / 2;
-                mesh.add(arc);
-            }
-            mesh.position.set(x, h / 2, z);
-            this.live.add(mesh);
-            this.items.push({ kind, mesh, v: new Vec(), lock: 0, thrown: false, damaged: false });
-        }
+    clearPractice(){
+        for(const item of this.items) this.live.remove(item.mesh);
+        this.items = [];
+        this.stack = [];
+        this.danger = 0;
     }
 
     get weight(){
@@ -49,7 +49,7 @@ export class Cargo{
     }
 
     get atDock(){
-        return this.player.position.distanceTo(dock) < 3.45;
+        return this.player.position.distanceTo(this.terminal) < 2.25;
     }
 
     near(){
@@ -71,7 +71,7 @@ export class Cargo{
     interact(){
         if(this.atDock && this.stack.length){
             const value = this.stack.reduce((sum, i) => sum + CARGO[i.kind].value * (i.damaged ? 0.5 : 1), 0);
-            this.done += value;
+
             const score = Math.round(value * 100 * (1 + 0.1 * (this.stack.length - 1)));
             this.stack = [];
             this.danger = 0;
@@ -89,6 +89,7 @@ export class Cargo{
         item.thrown = thrown;
         item.damaged ||= thrown;
         item.lock = 0.65;
+        item.age = 0;
         item.v.copy(velocity);
         item.mesh.position.copy(this.player.position).y += this.player.eye * 0.82;
         this.live.add(item.mesh);
@@ -104,16 +105,23 @@ export class Cargo{
         }
     }
 
-    step(dt: number, enemies: { mesh: Group, hp: number, hit: number }[]){
+    step(dt: number, enemies: { mesh: Group, hp: number, hit: number, shielded: boolean }[]){
         const { position, lean, velocity } = this.player;
         const strain = lean.length() * this.weight * 0.3 + velocity.length() * this.weight * 0.024;
-        this.danger = Math.max(0, this.danger + dt * (strain > 1 ? 1 : -1.6 / (1 + this.weight * 0.1)));
+        this.danger = Math.max(0, this.danger + dt * (strain > 1 ? this.build.effect('balance') : -1.6 / (1 + this.weight * 0.1)));
         if(this.danger >= 1){
             this.release(lean.clone().multiplyScalar(8).setY(3));
             beep(120, 0.3);
         }
         for(const item of [...this.items]){
             item.lock -= dt;
+            item.age += dt;
+            if(item.age > 18 && item.mesh.position.distanceToSquared(item.home) > 0.01){
+                item.mesh.position.copy(item.home);
+                item.v.setScalar(0);
+                item.thrown = false;
+                for(const arc of item.mesh.children.slice(1)) arc.visible = true;
+            }
             const p = item.mesh.position, rest = CARGO[item.kind].size[1] / 2;
             if(item.v.lengthSq()){
                 for(const arc of item.mesh.children.slice(1)) arc.visible = false;
@@ -130,9 +138,9 @@ export class Cargo{
                     item.v.z *= -0.25;
                 }
                 p.y = y;
-                const target = item.thrown && enemies.find(e => e.mesh.position.distanceTo(p) < 1.2);
+                const target = item.thrown && enemies.find(e => !e.shielded && e.mesh.position.distanceTo(p) < 1.2);
                 if(target){
-                    target.hp -= CARGO[item.kind].weight * 2;
+                    target.hp -= CARGO[item.kind].weight * 2 * this.build.effect('throw');
                     target.hit = 0.2;
                     item.thrown = false;
                     item.v.multiplyScalar(0.2);
@@ -147,11 +155,6 @@ export class Cargo{
             }else if(CARGO[item.kind].auto && item.lock <= 0 && p.distanceTo(position) < 1.4 && clear(position, p)){
                 this.pickUp(item);
             }
-        }
-        this.restock += dt;
-        if(this.restock > 30){
-            this.restock = 0;
-            if(this.items.length < 8) this.stockShelves();
         }
     }
 }

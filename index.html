@@ -9,8 +9,8 @@
 </head>
 <body>
     <main id="hud" hidden>
-        <section id="project">Project <b id="quota"></b><meter id="progress" max="20"></meter></section>
-        <section id="timer"></section>
+        <section id="project"><span id="sector"></span><div id="quota"></div></section>
+        <section id="boss" hidden></section><section id="timer"></section>
         <section id="way"></section>
         <div id="cross"></div><div id="hit" hidden>×</div>
         <section id="health"><strong>+</strong> <b id="hp"></b><meter id="life" max="100"></meter></section>
@@ -18,13 +18,19 @@
         <section id="ammo"></section>
         <div id="prompt"></div>
     </main>
+    <div id="upgrade" hidden><article>
+        <header id="reward"></header>
+        <h2>Select an upgrade</h2>
+        <div id="options"></div>
+        <button id="reroll">Reroll</button>
+    </article></div>
     <div id="menu">
         <article>
             <header>DISPATCH &nbsp; / &nbsp; FACILITY 00</header>
             <h1>WINDOW WARS<br><em>OVERLOADED</em></h1>
-            <p id="msg">Deliver 20 units to the green dock before the deadline. Stack files for a bonus and dodge the red attack signals.</p>
+            <p id="msg">Recover source files and dependencies, defend the compiler and submit the build. Your 7:30 deadline starts at deployment.</p>
             <button id="go" disabled>Loading facility…</button>
-            <button id="restart" hidden>Restart</button>
+            <button id="extra" hidden>Overtime</button><button id="restart" hidden>Restart</button>
             <div id="controls">
                 <div><kbd>WASD</kbd> Move &nbsp; <kbd>Shift</kbd> Sprint &nbsp; <kbd>Space</kbd> Jump &nbsp; <kbd>C</kbd> Crouch</div>
                 <div><kbd>LMB</kbd> Fire &nbsp; <kbd>1 / 2</kbd> Weapons &nbsp; <kbd>R</kbd> Reload &nbsp; <kbd>Esc</kbd> Pause</div>

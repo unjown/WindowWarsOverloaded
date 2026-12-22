@@ -1,4 +1,4 @@
-﻿import * as T from 'three';
+import * as T from 'three';
 import { crates, model } from './assets';
 import { Controller } from './motion';
 import { Combat } from './combat';
@@ -21,7 +21,7 @@ export class View{
         this.scene.add(this.weapon, this.parcel, this.heavy, light, new T.HemisphereLight(0xe7f6ff, 0x58627e, 1.25));
     }
 
-    draw(renderer: T.WebGLRenderer, player: Controller, combat: Combat, mode: number){
+    draw(renderer: T.WebGLRenderer, player: Controller, combat: Combat, mode: number, sway = 1){
         const bob = Math.sin(player.stride) * 0.009;
         const tilt = Math.sin(Math.max(0, combat.reload) * Math.PI / 1.05);
         const spread = Math.min(1, this.camera.aspect / 1.45);
@@ -37,7 +37,7 @@ export class View{
         this.heavy.visible = mode === 2;
         this.parcel.position.set(-0.43 * spread, -0.37 + bob, -0.68);
         this.heavy.position.set(player.sway, -0.48 + bob, -0.8);
-        this.heavy.rotation.z = this.parcel.rotation.z = player.lean.x * 0.12;
+        this.heavy.rotation.z = this.parcel.rotation.z = player.lean.x * 0.12 * sway;
         renderer.clearDepth();
         renderer.render(this.scene, this.camera);
     }

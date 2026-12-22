@@ -44,3 +44,12 @@ meter::-webkit-meter-optimum-value{background:#69ffcd}
     #cargo{bottom:15%}
     #prompt{bottom:26%}
 }
+#project{width:auto;max-width:39%;line-height:1.45}
+#sector{color:#69ffcd}
+#quota{float:none;font:inherit}
+#boss{right:3%;top:15%;border-color:#ff794c}
+#upgrade{position:fixed;inset:0;display:flex;align-items:safe center;background:#08131ee8;overflow:auto}
+#options button{display:block;width:min(540px,80vw);margin:12px 0;text-align:left;background:#1f3544;color:#69ffcd;border-left:4px solid}
+#options button:hover{background:#354f61}
+small{display:block;color:white;font:normal 14px Arial;text-transform:none;letter-spacing:0;margin-top:6px}
+#reroll{margin-top:8px}

@@ -1,11 +1,12 @@
-﻿import * as T from 'three';
+import * as T from 'three';
 import { model, sound, beep } from './assets';
 import { Controller, clear, collide, range, waypoint } from './motion';
-import { MAX_ENEMIES } from './config';
+import { Build } from './upgrades';
 
-type Enemy = { mesh: T.Group, ranged: boolean, hp: number, timer: number, wind: number, lunge: number, dir: T.Vector3, hit: number, warning: T.Mesh };
-type Shot = { mesh: T.Mesh, v: T.Vector3, life: number };
+export type Enemy = { shielded: boolean, boss: boolean, disrupt: boolean, stun: number, radius: number, mesh: T.Group, ranged: boolean, hp: number, timer: number, wind: number, lunge: number, dir: T.Vector3, hit: number, warning: T.Mesh };
+type Shot = { disrupt: boolean, mesh: T.Mesh, v: T.Vector3, life: number };
 const orb = new T.SphereGeometry(0.18, 10, 8);
+const disruptorBand = new T.TorusGeometry(0.79, 0.045, 6, 24);
 const red = new T.MeshBasicMaterial({ color: 0xff3415 });
 const beam = new T.CylinderGeometry(0.009, 0.016, 1, 5);
 const gold = new T.MeshBasicMaterial({ color: 0xffde85 });
@@ -16,7 +17,6 @@ export class Combat{
     shots: Shot[] = [];
     hp = 100;
     score = 0;
-    spawn = 5;
     invuln = 0;
     selected = 0;
     gun = 0;
@@ -26,21 +26,44 @@ export class Combat{
     kick = 0;
     marker = 0;
     tracer = new T.Mesh(beam, gold);
+    pulseCooldown = 0;
+    disrupted = false;
 
-    constructor(private live: T.Group, private player: Controller){
-        live.add(this.tracer);
-        this.tracer.visible = false;
-        this.spawnEnemy(0, -4, true);
+    get capacity(){
+        return capacities.map(n => n * this.build.effect('mag'));
     }
 
-    spawnEnemy(x: number, z: number, ranged: boolean){
+    pulse(){
+        const stun = this.build.effect('pulse', 0);
+        if(!stun || this.pulseCooldown > 0) return;
+        this.pulseCooldown = 12;
+        beep(280, 0.45);
+        for(const enemy of this.enemies){
+            if(enemy.boss || enemy.mesh.position.distanceTo(this.player.position) > 7) continue;
+            enemy.wind = enemy.lunge = 0;
+            enemy.stun = stun;
+        }
+    }
+    constructor(private live: T.Group, private player: Controller, private build: Build){
+        live.add(this.tracer);
+        this.tracer.visible = false;
+    }
+
+    spawnEnemy(x: number, z: number, ranged: boolean, disrupt = false, boss = false){
         const mesh = new T.Group(), warning = new T.Mesh(orb, red);
         warning.position.y = 0.88;
         warning.visible = false;
         mesh.add(model('enemy-flying', 1.45, 1.26, 1.1), warning);
         mesh.position.set(x, 1.35, z);
         this.live.add(mesh);
-        this.enemies.push({ mesh, ranged, hp: ranged ? 3 : 4, timer: 1.5, wind: 0, lunge: 0, dir: new T.Vector3(), hit: 0, warning });
+        if(disrupt){
+            const band = new T.Mesh(disruptorBand, gold);
+            band.rotation.x = Math.PI / 2;
+            mesh.add(band);
+        }
+        const enemy: Enemy = { shielded: false, disrupt, boss, stun: 0, radius: Math.hypot(1.45, 1.1) / 2, mesh, ranged, hp: ranged ? 3 : 4, timer: 1.5, wind: 0, lunge: 0, dir: new T.Vector3(), hit: 0, warning };
+        this.enemies.push(enemy);
+        return enemy;
     }
 
     equip(mode: number){
@@ -53,8 +76,8 @@ export class Combat{
     }
 
     refill(){
-        if(this.gun < 0 || this.reload > 0 || this.ammo[this.gun] === capacities[this.gun]) return;
-        this.reload = 1.05;
+        if(this.gun < 0 || this.reload > 0 || this.ammo[this.gun] === this.capacity[this.gun]) return;
+        this.reload = 1.05 * this.build.effect('reload');
         sound('weapon_change', 0.5, 0.7);
     }
 
@@ -62,20 +85,20 @@ export class Combat{
         if(this.gun < 0 || this.cooldown > 0 || this.reload > 0) return;
         if(!this.ammo[this.gun]) return this.refill();
         this.ammo[this.gun]--;
-        this.cooldown = this.gun ? 0.23 : 0.105;
+        this.cooldown = (this.gun ? 0.23 : 0.105) / this.build.effect('clock');
         this.kick = 1;
         sound(this.gun ? 'blaster' : 'blaster_repeater', 0.32, 0.94 + Math.random() * 0.1);
         const ray = new T.Ray(camera.position, camera.getWorldDirection(new T.Vector3()));
         let distance = Math.min(40, range(ray)), victim: Enemy | undefined;
         const point = new T.Vector3();
         for(const e of this.enemies){
-            if(!ray.intersectSphere(new T.Sphere(e.mesh.position, 0.73), point)) continue;
+            if(!ray.intersectSphere(new T.Sphere(e.mesh.position, e.boss ? 1.24 : 0.73), point)) continue;
             const t = point.distanceTo(ray.origin);
             if(t >= distance) continue;
             distance = t;
             victim = e;
         }
-        if(victim){
+        if(victim && !victim.shielded){
             victim.hp -= this.gun ? 1.5 : 1;
             victim.hit = 0.14;
             this.marker = 0.12;
@@ -87,6 +110,34 @@ export class Combat{
         this.tracer.scale.y = start.distanceTo(end);
         this.tracer.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), end.sub(start).normalize());
         this.tracer.visible = true;
+    }
+
+    private separate(e: Enemy){
+        const m = e.mesh.position, p = this.player.position;
+        const margin = e.radius + 0.85;
+        const offset = m.clone().sub(p).setY(0);
+        if(offset.lengthSq() >= margin * margin) return;
+        // Search along the clearance circle when the direct push meets a wall.
+        const angle = Math.atan2(offset.z, offset.x);
+        for(let i = 0; i <= 32; i++){
+            const a = angle + Math.ceil(i / 2) * (i % 2 ? -1 : 1) * Math.PI / 16;
+            const candidate = new T.Vector3(p.x + margin * Math.cos(a), m.y, p.z + margin * Math.sin(a));
+            if(!collide(candidate, 0.45) && clear(m, candidate)){
+                m.copy(candidate);
+                return;
+            }
+        }
+        const height = p.y;
+        if(!offset.lengthSq()) offset.x = 1;
+        p.copy(m).sub(offset.setLength(margin)).setY(height);
+        collide(p, 0.4);
+    }
+
+    shoot(origin: T.Vector3, direction: T.Vector3, disrupt = false){
+        const mesh = new T.Mesh(orb, disrupt ? gold : red);
+        mesh.position.copy(origin);
+        this.live.add(mesh);
+        this.shots.push({ mesh, disrupt, v: direction.clone().multiplyScalar(9), life: 3 });
     }
 
     hurt(amount: number, from: T.Vector3){
@@ -106,27 +157,33 @@ export class Combat{
         if(this.reload > 0){
             this.reload -= dt;
             if(this.reload <= 0){
-                this.ammo[this.gun] = capacities[this.gun];
+                this.ammo[this.gun] = this.capacity[this.gun];
                 sound('weapon_change');
             }
         }
         const p = this.player.position;
         const target = p.clone();
         target.y += this.player.eye * 0.8;
-        this.spawn -= dt;
-        if(this.spawn <= 0 && this.enemies.length < MAX_ENEMIES){
-            this.spawn = 1.8 + time / 50;
-            this.spawnEnemy(p.x > 0 ? -12 : 12, Math.random() > 0.5 ? 6 : -6, Math.random() < 0.4);
-        }
+        this.pulseCooldown -= dt;
         for(const e of [...this.enemies]){
             if(e.hp <= 0){
                 this.live.remove(e.mesh);
                 this.enemies.splice(this.enemies.indexOf(e), 1);
-                this.score += 50;
+                this.score += e.boss ? 1000 : 50;
+                if(this.hp > 0) this.hp = Math.min(100, this.hp + this.build.effect('heal', 0));
                 sound('enemy_destroy');
                 continue;
             }
             const m = e.mesh.position, gap = m.distanceTo(target);
+            e.stun -= dt;
+            if(e.stun > 0){
+                e.warning.visible = false;
+                e.mesh.rotation.z = 0.4;
+            }
+            if(e.stun > 0 || e.boss){
+                this.separate(e);
+                continue;
+            }
             e.timer -= dt;
             e.hit -= dt;
             e.mesh.rotation.z = Math.max(0, e.hit) * 2;
@@ -136,16 +193,13 @@ export class Combat{
                 e.warning.scale.setScalar(1.8 - e.wind * 1.5);
                 if(e.wind <= 0){
                     if(e.ranged){
-                        const mesh = new T.Mesh(orb, red);
-                        mesh.position.copy(m);
-                        this.live.add(mesh);
-                        this.shots.push({ mesh, v: e.dir.clone().multiplyScalar(9), life: 3 });
+                        this.shoot(m, e.dir, e.disrupt);
                     }else e.lunge = 0.35;
                 }
             }else if(e.lunge > 0){
                 e.lunge -= dt;
                 m.addScaledVector(e.dir, 13 * dt);
-                if(gap < 1.1 && clear(m, target)) this.hurt(14, m);
+                if(gap < e.radius + 1.14 && clear(m, target)) this.hurt(14, m);
             }else{
                 const visible = clear(m, target);
                 const goal = waypoint(m, p);
@@ -167,13 +221,15 @@ export class Combat{
                 if(distance < 1.45) m.addScaledVector(offset.normalize(), (1.45 - distance) * dt * 4);
             }
             collide(m, 0.45);
+            this.separate(e);
         }
         for(const s of [...this.shots]){
             s.life -= dt;
             const m = s.mesh.position.addScaledVector(s.v, dt);
             if(collide(m, 0.1) || m.y < 0) s.life = 0;
             else if(Math.hypot(m.x - p.x, m.z - p.z) < 0.56 && m.y >= p.y && m.y < p.y + this.player.eye + 0.17){
-                this.hurt(10, m);
+                if(s.disrupt && this.invuln <= 0) this.disrupted = true;
+                this.hurt(s.disrupt ? 6 : 10, m);
                 s.life = 0;
             }
             if(s.life <= 0){

@@ -1,53 +1,110 @@
-﻿import { Cargo, modes } from './cargo';
-import { Combat, capacities } from './combat';
-import { CARGO, QUOTA, MAX_STACK } from './config';
-import { Controller, keys } from './motion';
-import { dock } from './world';
+import { Cargo, modes } from './cargo';
+import { MAX_STACK } from './config';
+import { keys } from './motion';
+import { Run } from './run';
+import { compileSeconds } from './objectives';
+import { bossHealth } from './boss';
 
 export const $ = (id: string) => document.getElementById(id)!;
 function write(id: string, value: string){
     if($(id).textContent !== value) $(id).textContent = value;
 }
 
-function prompt(cargo: Cargo){
+function prompt(cargo: Cargo, overtime: boolean){
     if(cargo.danger > 0.2) return 'Load slipping  /  Slow down';
     if(cargo.atDock && cargo.stack.length) return 'E   Deliver cargo';
     const item = cargo.near();
     if(item){
         if(cargo.stack.length >= MAX_STACK) return 'Pack full';
         if(cargo.mode && item.kind) return 'Hands full  /  F throw   Q unload';
-        const data = CARGO[item.kind];
-        return 'E   ' + data.name + '  +' + data.value * (item.damaged ? 0.5 : 1) + '  /  ' + modes[item.kind];
+        return 'E   ' + item.tag + (item.tag === 'Feature' ? (overtime ? ' +500' : ' +500 & reroll') : '') + '  /  ' + modes[item.kind];
     }
     if(cargo.mode === 2) return 'F   Throw at half value     Q   Unload';
     if(cargo.atDock) return 'Delivery dock  /  Bring cargo here';
     return '';
 }
 
-export function hud(player: Controller, cargo: Cargo, combat: Combat, seconds: number){
-    const time = Math.ceil(seconds);
-    write('timer', Math.floor(time / 60) + ':' + String(time % 60).padStart(2, '0'));
+function objective(run: Run){
+    const { mission, combat } = run;
+    if(!run.deployed) return 'Practice freely / E at door to deploy';
+    if(mission.overtime) return 'Submitted / upload bonus features';
+    if(mission.status[run.stage] === 'available') return 'Enter through the green gate';
+    if(run.stage < 2){
+        const wave = run.encounters.wave;
+        return mission.summary + ' / ' + (run.cleared ? 'Clear' : 'Wave ' + wave + '/' + mission.current.waves + ' / ' + combat.enemies.length + ' left');
+    }
+    if(!mission.compiling) return 'E at compiler / defend within 9 m';
+    if(run.boss?.alert) return run.boss.alert;
+    if(run.boss?.enemy.shielded) return 'Shield active / insert fuse at compiler';
+    if(run.cleared) return 'Take build to delivery dock';
+    return 'Compile ' + Math.floor(mission.elapsed / compileSeconds * 100) + '% / ' +
+        (mission.elapsed >= compileSeconds ? 'Defeat Crash' : 'Stay within 9 m');
+}
+
+export function hud(run: Run){
+    const { player, cargo, combat, mission } = run;
+    const time = Math.max(0, Math.ceil(run.time));
+    write('timer', run.deployed ? Math.floor(time / 60) + ':' + String(time % 60).padStart(2, '0') : 'SAFE');
     $('timer').style.color = time <= 20 ? '#ff825e' : '';
-    write('quota', cargo.done + ' / ' + QUOTA);
+    write('sector', run.deployed ? mission.current.name : '00 Dispatch');
+    write('quota', objective(run));
+    const hp = run.boss?.enemy.hp ?? 0;
+    $('boss').hidden = hp <= 0;
+    write('boss', 'System Crash  ' + Math.ceil(hp) + ' / ' + bossHealth);
     write('hp', String(combat.hp));
-    ($('progress') as HTMLMeterElement).value = cargo.done;
     ($('life') as HTMLMeterElement).value = combat.hp;
     ($('balance') as HTMLMeterElement).value = 1 - cargo.danger;
     write('load', 'Tab   /   ' + cargo.stack.length + ' cargo   ' + cargo.weight + ' kg');
     $('bag').hidden = !keys.has('Tab');
     if(!$('bag').hidden){
         write('bag', modes[cargo.mode] + '  ·  ' + Math.round(100 * (1 - cargo.danger)) + '% stable\n' +
-            cargo.stack.map(i => CARGO[i.kind].name + (i.damaged ? '  damaged' : '')).join('\n'));
+            cargo.stack.map(i => i.tag + (i.damaged ? '  damaged' : '')).join('\n'));
     }
     const gun = combat.gun;
     const ammo = gun < 0 ? 'Hands occupied' : (combat.reload > 0 ? 'Reloading' : gun ? 'Sidearm' : 'Repeater') +
-        ' &nbsp; <b>' + combat.ammo[gun] + '</b> / ' + capacities[gun];
+        ' &nbsp; <b>' + combat.ammo[gun] + '</b> / ' + combat.capacity[gun];
     if($('ammo').innerHTML !== ammo) $('ammo').innerHTML = ammo;
     $('hit').hidden = combat.marker <= 0;
     $('hud').style.boxShadow = combat.invuln > 0.3 ? 'inset 0 0 100px #ff341577' : '';
-    const delta = dock.clone().sub(player.position);
+    const [label, goal] = run.destination;
+    const delta = goal.clone().sub(player.position);
     const angle = Math.atan2(-delta.x, -delta.z) - player.yaw;
     const arrow = '↑↖←↙↓↘→↗'[(Math.round(angle * 4 / Math.PI) % 8 + 8) % 8];
-    write('way', arrow + '  Dock  ' + Math.round(delta.length()) + ' m');
-    write('prompt', prompt(cargo));
+    write('way', arrow + '  ' + label + '  ' + Math.round(delta.length()) + ' m');
+    let tip = prompt(cargo, mission.overtime);
+    if(!run.deployed){
+        if(run.byDoor) tip = 'E   Deploy / practice cargo stays here';
+        else if(player.position.x < -2.4) tip = 'Clear each sector and upload its cargo';
+        else if(player.position.x > 2.4) tip = '1   Repeater    2   Sidearm';
+    }else if(run.stage === 2 && run.byCompiler && !mission.compiling) tip = 'E   Begin compilation';
+    else if(run.stage < 2 && run.cleared && !tip && !cargo.weight && !mission.fulfilled) tip = 'Gold rings mark cargo / E to collect';
+    if(run.boss?.enemy.shielded && cargo.mode){
+        tip = cargo.stack.some(i => i.tag === 'Fuse') ? (run.byCompiler ? 'E   Install fuse' : 'Bring fuse to compiler') : 'Q   Free hands for fuse';
+    }
+    write('prompt', tip);
+}
+
+export function showChoices(run: Run, resume: () => void){
+    $('upgrade').hidden = false;
+    write('reward', run.mission.current.name + ' cleared   /   +25 HP');
+    $('options').replaceChildren();
+    for(const upgrade of run.choices){
+        const button = document.createElement('button');
+        button.textContent = upgrade.name;
+        const detail = document.createElement('small');
+        detail.textContent = upgrade.description;
+        button.append(detail);
+        button.onclick = () => {
+            if(!run.choices.includes(upgrade)) return;
+            run.choose(upgrade);
+            $('upgrade').hidden = true;
+            resume();
+        };
+        $('options').append(button);
+    }
+    $('reroll').hidden = !run.rerolls;
+    $('reroll').onclick = () => {
+        run.reroll();
+        showChoices(run, resume);
+    };
 }

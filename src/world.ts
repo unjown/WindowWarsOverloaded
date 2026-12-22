@@ -1,4 +1,4 @@
-﻿import * as T from 'three';
+import * as T from 'three';
 import { model } from './assets';
 import { solid, buildPaths } from './motion';
 
@@ -6,7 +6,7 @@ export const dock = new T.Vector3(0, 0, -9);
 const unit = new T.BoxGeometry();
 const materials = new Map<number, T.Material>();
 const hall = new T.Group();
-function panel(x: number, y: number, z: number, w: number, h: number, d: number, finish: number | T.Material){
+export function panel(x: number, y: number, z: number, w: number, h: number, d: number, finish: number | T.Material){
     if(typeof finish === 'number' && !materials.has(finish)) materials.set(finish, new T.MeshStandardMaterial({ color: finish }));
     const mesh = new T.Mesh(unit, typeof finish === 'number' ? materials.get(finish) : finish);
     mesh.position.set(x, y, z);
@@ -28,7 +28,7 @@ function paint(draw: (c: CanvasRenderingContext2D) => void, width = 512, height 
     return map;
 }
 
-function sign(label: string, x: number, y: number, z: number, yaw: number, color: string, width = 4){
+export function sign(label: string, x: number, y: number, z: number, yaw: number, color: string, width = 4){
     const map = paint(c => {
         c.fillStyle = color;
         c.fillRect(0, 0, 1024, 168);
@@ -176,6 +176,7 @@ export function buildArena(scene: T.Scene){
     }) });
     for(const s of [-1, 1]){
         for(let x = -16; x <= 16; x += 4){
+            if(s > 0 && x === 0) continue;
             panel(x, 2.65, s * 11.96, 3.98, 2.27, 0.05, bulkhead);
             panel(x, 3.98, s * 11.87, 2.3, 0.08, 0.15, strip);
         }
@@ -184,7 +185,9 @@ export function buildArena(scene: T.Scene){
             panel(s * 17.87, 3.98, z, 0.15, 0.08, 2.3, strip);
         }
         const tint = s < 0 ? 0xee712b : 0x2284b9;
-        wall(0, s * 12.25, 36, 0.5, steel);
+        if(s < 0) wall(0, -12.25, 36, 0.5, steel);
+        wall(s * 10, 12.25, 16, 0.5, steel);
+        wall(s * 4.25, 16, 0.5, 8, steel);
         wall(s * 18.25, 0, 0.5, 24, tint);
         wall(s * 6, 0, 0.6, 7, tint);
         prop('drill_structure', s * 15, 0, 4, 5.5, 5);
@@ -194,7 +197,7 @@ export function buildArena(scene: T.Scene){
             panel(s * 6, 4.85, z, 0.9, 2.3, 5, steel);
             panel(s * 6, 3.7, z, 0.95, 0.08, 4.8, strip);
             sign(s < 0 ? '01   STORAGE' : '02   COMPUTE', s * 5.53, 4.25, z, -s * Math.PI / 2, s < 0 ? '#ffa344' : '#87d5ff');
-            sign('SHIP   /   00', s * 6.47, 4.25, z, s * Math.PI / 2, '#60ffc4');
+            sign(z < 0 ? '03   CORE' : '00   TRANSIT', s * 6.47, 4.25, z, s * Math.PI / 2, '#60ffc4');
             if(s > 0){
                 panel(13.9, 1.7, z / 2, 2, 3.4, 0.65, rack);
                 solid(13.9, z / 2, 2, 0.65);
@@ -245,7 +248,35 @@ export function buildArena(scene: T.Scene){
         hall.add(beacon);
     }
     sign('DELIVERY', 0, 3.45, -8.3, 0, '#5affbb', 4.8);
-    sign('00   /   ENTRY', 0, 2.75, 11.94, Math.PI, '#cfdee4');
+    wall(0, 20.25, 9, 0.5, steel);
+    panel(0, -0.11, 16, 8, 0.22, 8, 0x354457);
+    panel(0, 5, 16, 8, 0.3, 8, steel);
+    panel(0, 4.3, 12.25, 4, 1.5, 0.5, steel);
+    for(const s of [-1, 1]){
+        panel(1.8 * s, 4.8, 16, 0.38, 0.07, 6, strip);
+        panel(1.8 * s, 0.012, 16, 0.08, 0.02, 7, green);
+        panel(s * 6.34, 1.4, 0, 0.12, 1.8, 3.5, steel);
+        sign('UPLOAD', s * 6.42, 1.6, 0, s * Math.PI / 2, '#62ffbc', 3);
+        sign('UPLOAD', s * 6.42, 3.1, 0, s * Math.PI / 2, '#62ffbc', 3);
+    }
+    sign('DEPLOY', 0, 4, 12.55, 0, '#62ffbc', 3);
+    sign('01 STORAGE    /    02 COMPUTE    /    03 CORE', 0, 2.8, 19.92, Math.PI, '#c6deeb', 7);
+    panel(-3.84, 1.6, 16, 0.25, 2.6, 4.8, steel);
+    for(const [i, text] of ['DISPATCH', '01   Upload 5 files', '02   2 modules + 2 dependencies', '03   Compile and submit'].entries()){
+        sign(text, -3.69, 2.55 - i * 0.61, 16, Math.PI / 2, i ? '#d1e5ef' : '#62ffbc', 3.55);
+    }
+    sign('1   /   2     ARMORY', 3.9, 2.62, 16, -Math.PI / 2, '#ffc45e', 3.4);
+    for(const [i, name] of ['blaster-repeater', 'blaster'].entries()){
+        const gun = model(name, 0.52);
+        gun.position.set(3.57, 1.85 - i * 0.76, 16);
+        hall.add(gun);
+    }
+    sign('03   SYSTEM CORE', 0, 4.23, -3.3, 0, '#99d9ff', 5);
+    panel(0, 4.55, -3.6, 11.6, 1.9, 0.4, steel);
+    panel(-3.7, 1.3, -5.75, 0.6, 2.6, 2.5, steel);
+    solid(-3.7, -5.75, 0.6, 2.5);
+    sign('COMPILE', -3.36, 1.65, -5.75, Math.PI / 2, '#62ffbc', 2.35);
+    sign('COMPILE', -3.7, 2.85, -4.4, 0, '#62ffbc', 2.1);
     solid(0, -8.32, 2.45, 0.24, 2.1);
     panel(0, 1.46, -8.32, 2.45, 1.25, 0.24, steel);
     sign('↑  UPLOAD', 0, 1.56, -8.19, 0, '#62ffbc', 2.15);
