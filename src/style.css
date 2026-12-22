@@ -1,0 +1,46 @@
+﻿*{box-sizing:border-box}
+body{margin:0;background:#101a26;color:#f5f8f6;font:600 clamp(14px,1.15vw,19px) Arial,sans-serif;overflow:hidden}
+canvas{display:block}
+[hidden]{display:none!important}
+#menu,#hud{position:fixed;inset:0}
+#menu{display:flex;align-items:safe center;background:linear-gradient(90deg,#08131efa 12%,#08131edb 39%,#08131e28 85%);overflow:auto}
+article{margin:3vh 7vw;max-width:90vw}
+header,kbd,strong,em,#way{color:#69ffcd}
+header{letter-spacing:.21em;font-size:.83em}
+h1{font:italic 1000 clamp(42px,min(7.2vw,11vh),120px)/.92 'Arial Black',Arial;letter-spacing:-.07em;margin:.28em 0}
+em{font-size:.94em}
+p{max-width:440px;line-height:1.55;color:#d2dce5;white-space:pre-line}
+button{border:0;background:#69ffcd;color:#0a1921;font:900 1em Arial;padding:1em 2.3em;cursor:pointer;text-transform:uppercase;letter-spacing:.06em;transform:skew(-6deg)}
+button:hover{background:white}
+#restart{background:#d1dee7}
+#controls{line-height:2.1;margin:1.2em 0;font-size:.91em}
+kbd{font:bold 1em monospace}
+label{display:flex;align-items:center;width:min(345px,85vw);font-size:.87em;color:#bfd0dc;margin-top:.55em}
+input{margin-left:auto;accent-color:#69ffcd}
+output{width:3em;text-align:right}
+#hud{pointer-events:none;text-transform:uppercase;font:bold clamp(12px,1vw,17px) monospace;text-shadow:0 2px 4px #000}
+section,#prompt{position:absolute;padding:.7em 1em;background:#091826de;border-left:3px solid #69ffcd}
+#project,#health{left:3%;width:15em}
+#project,#way,#timer{top:4%}
+#way,#ammo{right:3%}
+#timer,#cargo,#prompt{left:50%;transform:translateX(-50%)}
+#timer{font-size:1.55em;border:0;padding:.42em .8em}
+#health,#cargo,#ammo{bottom:5%}
+#ammo{text-align:right;border-color:#ffb459}
+b,strong{font:900 2em Arial}
+#quota{font-size:1.25em;float:right}
+meter{display:block;width:100%;height:.52em;margin-top:.55em;appearance:none;background:#435665;border:none}
+meter::-webkit-meter-bar{background:#435665;border:none;border-radius:0}
+meter::-webkit-meter-optimum-value{background:#69ffcd}
+#bag{white-space:pre-line;line-height:1.65;margin-top:.8em}
+#prompt{bottom:24%;border:0;white-space:nowrap}
+#prompt:empty{display:none}
+#cross,#hit{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)}
+#cross{width:5px;height:5px;background:white;border-radius:50%;box-shadow:0 0 2px 1px #000,0 10px white,0 -10px white,10px 0 white,-10px 0 white}
+#hit{font:36px Arial;color:#ffae55}
+@media(max-width:760px){
+    #hud{font-size:10px}
+    #health,#project{width:11em}
+    #cargo{bottom:15%}
+    #prompt{bottom:26%}
+}

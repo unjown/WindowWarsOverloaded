@@ -1,11 +1,39 @@
-<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Window Wars: Overloaded</title>
-<style>
-body{margin:0;overflow:hidden;background:#253547;color:#253547;font:600 15px "Trebuchet MS",sans-serif}
-#hud,#tip{position:fixed;left:16px;background:#E9EDF0;padding:10px 14px;border-left:5px solid #527FA5}
-#hud{top:16px;white-space:pre;line-height:1.6}#tip{bottom:16px}
-#menu{position:fixed;inset:0;display:grid;place-content:center;gap:14px;text-align:center;background:#253547e6;color:#E9EDF0;white-space:pre-line}
-#menu[hidden]{display:none}h1{font-size:44px;margin:0}button{font:inherit;padding:12px 28px;border:0;background:#399A82;color:#fff;cursor:pointer}
-</style>
-<div id="hud"></div><div id="tip"></div><div id="menu"><h1>Window Wars: Overloaded</h1><p id="msg">Deliver 20 units of work before the deadline.
-Everything you carry slows you down.</p><button id="go">Clock in</button></div>
-<script type="module" src="/src/main.ts"></script>
+﻿<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <link rel="icon" href="data:,">
+    <title>Window Wars: Overloaded</title>
+    <link rel="stylesheet" href="./src/style.css">
+</head>
+<body>
+    <main id="hud" hidden>
+        <section id="project">Project <b id="quota"></b><meter id="progress" max="20"></meter></section>
+        <section id="timer"></section>
+        <section id="way"></section>
+        <div id="cross"></div><div id="hit" hidden>×</div>
+        <section id="health"><strong>+</strong> <b id="hp"></b><meter id="life" max="100"></meter></section>
+        <section id="cargo"><span id="load"></span><meter id="balance" max="1"></meter><div id="bag" hidden></div></section>
+        <section id="ammo"></section>
+        <div id="prompt"></div>
+    </main>
+    <div id="menu">
+        <article>
+            <header>DISPATCH &nbsp; / &nbsp; FACILITY 00</header>
+            <h1>WINDOW WARS<br><em>OVERLOADED</em></h1>
+            <p id="msg">Deliver 20 units to the green dock before the deadline. Stack files for a bonus and dodge the red attack signals.</p>
+            <button id="go" disabled>Loading facility…</button>
+            <button id="restart" hidden>Restart</button>
+            <div id="controls">
+                <div><kbd>WASD</kbd> Move &nbsp; <kbd>Shift</kbd> Sprint &nbsp; <kbd>Space</kbd> Jump &nbsp; <kbd>C</kbd> Crouch</div>
+                <div><kbd>LMB</kbd> Fire &nbsp; <kbd>1 / 2</kbd> Weapons &nbsp; <kbd>R</kbd> Reload &nbsp; <kbd>Esc</kbd> Pause</div>
+                <div><kbd>E</kbd> Take / deliver &nbsp; <kbd>F</kbd> Throw &nbsp; <kbd>Q</kbd> Unload &nbsp; <kbd>Tab</kbd> Pack</div>
+            </div>
+            <label>Mouse sensitivity <input id="sensitivity" type="range" min="5" max="55" value="20"><output>20</output></label>
+            <label>Field of view <input id="fov" type="range" min="60" max="105" value="76"><output>76</output></label>
+        </article>
+    </div>
+    <script type="module" src="./src/main.ts"></script>
+</body>
+</html>
