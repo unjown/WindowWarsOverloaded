@@ -262,7 +262,7 @@ export function buildArena(scene: T.Scene){
     sign('DEPLOY', 0, 4, 12.55, 0, '#62ffbc', 3);
     sign('01 STORAGE    /    02 COMPUTE    /    03 CORE', 0, 2.8, 19.92, Math.PI, '#c6deeb', 7);
     panel(-3.84, 1.6, 16, 0.25, 2.6, 4.8, steel);
-    for(const [i, text] of ['DISPATCH', '01   Upload 5 files', '02   2 modules + 2 dependencies', '03   Compile and submit'].entries()){
+    for(const [i, text] of ['DISPATCH', '01   Upload 5 files', '02   Clear hostile processes', '03   Compile and submit'].entries()){
         sign(text, -3.69, 2.55 - i * 0.61, 16, Math.PI / 2, i ? '#d1e5ef' : '#62ffbc', 3.55);
     }
     sign('1   /   2     ARMORY', 3.9, 2.62, 16, -Math.PI / 2, '#ffc45e', 3.4);

@@ -8,6 +8,13 @@
     <link rel="stylesheet" href="./src/style.css">
 </head>
 <body>
+    <aside id="conversation" hidden>
+        <header id="context"></header>
+        <strong id="speaker"></strong>
+        <p id="line"></p>
+        <button id="nextLine">Next</button>
+        <button id="skipLines">Skip conversation</button>
+    </aside>
     <pre id="terminal" hidden></pre>
     <main id="hud" hidden>
         <section id="resources" hidden></section>
@@ -39,7 +46,7 @@ One last feature froze your computer. Now you're inside it. Recover your hackath
             <button id="extra" hidden>Overtime</button><button id="restart" hidden>Restart</button>
             <div id="controls">
                 <div><kbd>WASD</kbd> Move &nbsp; <kbd>Shift</kbd> Sprint &nbsp; <kbd>Space</kbd> Jump &nbsp; <kbd>C</kbd> Crouch</div>
-                <div><kbd>LMB</kbd> Fire &nbsp; <kbd>1 / 2</kbd> Weapons &nbsp; <kbd>R</kbd> Reload &nbsp; <kbd>Esc</kbd> Pause</div>
+                <div><kbd>LMB</kbd> Fire &nbsp; <kbd>1 / 2 / 6 / 7</kbd> Weapons &nbsp; <kbd>R</kbd> Reload &nbsp; <kbd>Esc</kbd> Pause</div>
                 <div><kbd>E</kbd> Take / deliver &nbsp; <kbd>F</kbd> Throw &nbsp; <kbd>Q</kbd> Unload &nbsp; <kbd>Tab</kbd> Pack</div>
             </div>
             <label>Mouse sensitivity <input id="sensitivity" type="range" min="5" max="55" value="20"><output>20</output></label>

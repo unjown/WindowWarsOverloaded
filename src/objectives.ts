@@ -1,8 +1,8 @@
-﻿import { Vector3 } from 'three';
+import { Vector3 } from 'three';
 
 export const sectors = [
     { name: '01 Storage', terminal: new Vector3(-6.5, 0, 0), tasks: [{ tag: 'File', count: 5 }], waves: 2 },
-    { name: '02 Compute', terminal: new Vector3(6.5, 0, 0), tasks: [{ tag: 'Module', count: 2 }, { tag: 'Dependency', count: 2 }], waves: 3 },
+    { name: '02 Compute', terminal: new Vector3(6.5, 0, 0), tasks: [], waves: 3 },
     { name: '03 System Core', terminal: new Vector3(0, 0, -8.2), tasks: [{ tag: 'Build', count: 1 }], waves: 1 }
 ];
 export const compiler = new Vector3(-3.3, 0, -5.75);

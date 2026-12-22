@@ -1,4 +1,4 @@
-﻿import { Vector3 } from 'three';
+import { Vector3 } from 'three';
 import { campaign, guidance } from './campaign';
 import type { Run } from './run';
 
@@ -97,7 +97,7 @@ export class Quests{
             resources.credits += 2;
         }
         if(tags.includes('Credit')) resources.credits += 3;
-        if(sector === 1 && (mission.delivered.get('RAM') ?? 0) > 3) this.reward('Emergency Cleanup');
+        if(sector === 1 && tags.includes('Spare RAM')) this.reward('Emergency Cleanup');
         if(sector === 2 && (mission.delivered.get('Signed') ?? 0) > 2) this.reward('Second Opinion');
     }
 }

@@ -8,6 +8,7 @@ import { $, hud, showChoices } from './hud';
 import { Controller, keys } from './motion';
 import { View } from './view';
 import { campaign, ending, intro, record } from './campaign';
+import { converse, dialogueKey } from './dialogue';
 import { facilities } from './facilities';
 import { buildArena } from './world';
 
@@ -23,7 +24,7 @@ const camera = new T.PerspectiveCamera(76, 1, 0.04, 85);
 const go = $('go') as HTMLButtonElement;
 const sensitivity = $('sensitivity') as HTMLInputElement;
 let view: View, player: Controller, cargo: Cargo, combat: Combat;
-let state: 'title' | 'play' | 'pause' | 'over' | 'upgrade' | 'intro' | 'briefing' = 'title';
+let state: 'title' | 'play' | 'pause' | 'over' | 'upgrade' | 'intro' | 'briefing' | 'conversation' = 'title';
 let switchRoom: ReturnType<typeof facilities>, introTime = 0;
 let run: Run, gates: ReturnType<typeof createGates>;
 let firing = false, pendingReset = true;
@@ -73,7 +74,7 @@ function menu(result?: string){
     if(result){
         const title = ending(run.grade, run.final && run.buildReady, combat.hp <= 0, run.quests.done.size);
         $('msg').textContent = title + '\nGrade ' + run.grade + ' / ' + run.quests.done.size + ' optional quests\n' +
-            (submitted && !run.mission.overtime ? run.area.closing + '\n' : '') + $('msg').textContent;
+            $('msg').textContent;
         $('loadout').hidden = !record(run.sector);
     }
     go.textContent = result ? 'Play again' : 'Resume';
@@ -123,12 +124,38 @@ go.onclick = () => {
     request(state !== 'pause');
 };
 
-function skipIntro(){
-    state = 'play';
-    $('terminal').hidden = true;
-    $('hud').hidden = false;
-    run.quests.say(campaign[0].opening, 25);
+function conversation(title: string, text: string, done: () => void){
+    state = 'conversation';
+    firing = false;
+    keys.clear();
+    player.jumpBuffer = 0;
+    $('hud').hidden = $('terminal').hidden = $('menu').hidden = true;
+    if(document.pointerLockElement) document.exitPointerLock();
+    converse(title, text, done);
 }
+
+function skipIntro(){
+    conversation('Dispatch / Build Failed', campaign[0].opening, () => {
+        menu();
+        request(false);
+    });
+}
+
+function completeSector(){
+    conversation(run.area.name + ' complete', run.area.closing, () => {
+        if(run.mission.submitted) return menu('Mission complete');
+        const next = campaign[run.sector + 1];
+        conversation(next.name + ' / ' + next.title, next.opening, () => {
+            state = 'briefing';
+            $('menu').classList.add('brief');
+            $('menu').hidden = false;
+            $('restart').hidden = true;
+            $('msg').textContent = next.title + ' / ' + next.missions[0];
+            go.textContent = 'Deploy / ' + next.name;
+        });
+    });
+}
+
 $('restart').onclick = () => request(true);
 for(const input of document.querySelectorAll<HTMLInputElement>('input[type=range]')){
     input.oninput = () => {
@@ -155,7 +182,13 @@ addEventListener('mousedown', e => {
 addEventListener('mouseup', () => firing = false);
 addEventListener('keyup', e => keys.delete(e.code));
 addEventListener('keydown', e => {
-    if(state === 'intro') return skipIntro();
+    if(state === 'conversation') return dialogueKey(e);
+    if(e.repeat && (e.code === 'Space' || e.code === 'Enter')) return;
+    if(state === 'intro'){
+        e.preventDefault();
+        if(!e.repeat) skipIntro();
+        return;
+    }
     if(state !== 'play') return;
     if(['Tab', 'Space'].includes(e.code)) e.preventDefault();
     keys.add(e.code);
@@ -172,6 +205,12 @@ addEventListener('keydown', e => {
             break;
         }
         case 'Space': player.jumpBuffer = 0.13; break;
+        case 'Digit6':
+        case 'Digit7': {
+            const weapon = Number(e.code.slice(-1)) - 4;
+            if(combat.unlocked.has(weapon)) combat.selected = weapon;
+            break;
+        }
         case 'Digit1': combat.selected = 0; break;
         case 'Digit2': combat.selected = 1; break;
         case 'KeyR': combat.refill(); break;
@@ -210,16 +249,8 @@ function step(dt: number){
         document.exitPointerLock();
         showChoices(run, () => {
             state = 'pause';
-            if(run.mission.submitted) menu('Mission complete');
-            else if(run.transitioning){
-                state = 'briefing';
-                $('menu').classList.add('brief');
-                $('menu').hidden = false;
-                $('restart').hidden = true;
-                const next = campaign[run.sector + 1];
-                $('msg').textContent = run.area.closing + '\n\n' + next.name + ' / ' + next.title + '\n' + next.opening;
-                go.textContent = 'Deploy / ' + next.name;
-            }else{
+            if(run.mission.submitted || run.transitioning) completeSector();
+            else{
                 menu();
                 request(false);
             }

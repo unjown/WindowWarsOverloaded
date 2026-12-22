@@ -1,10 +1,11 @@
+import type { Enemy } from './combat';
 import { Group, Mesh, MeshBasicMaterial, RingGeometry, Vector3 as Vec } from 'three';
 import { CARGO, MAX_STACK } from './config';
 import { beep, crates, model } from './assets';
 import { Controller, clear, collide } from './motion';
 import { Build } from './upgrades';
 
-type Item = { tag: string, home: Vec, age: number, kind: number, mesh: Group, v: Vec, lock: number, thrown: boolean, damaged: boolean };
+type Item = { carrier?: Enemy, tag: string, home: Vec, age: number, kind: number, mesh: Group, v: Vec, lock: number, thrown: boolean, damaged: boolean };
 const ring = new RingGeometry(0.69, 0.73, 40, 1, 0, 1.34);
 const signal = new MeshBasicMaterial({ color: 0xffc455 });
 const falseSignal = new MeshBasicMaterial({ color: 0xff4545 });
@@ -55,7 +56,7 @@ export class Cargo{
 
     near(){
         const p = this.player.position;
-        return this.items.filter(i => i.lock <= 0 && i.mesh.position.distanceTo(p) < 2.15 && clear(p, i.mesh.position))
+        return this.items.filter(i => !i.carrier && i.lock <= 0 && i.mesh.position.distanceTo(p) < 2.15 && clear(p, i.mesh.position))
             .sort((a, b) => a.mesh.position.distanceTo(p) - b.mesh.position.distanceTo(p))[0];
     }
 
@@ -110,7 +111,7 @@ export class Cargo{
         }
     }
 
-    step(dt: number, enemies: { mesh: Group, hp: number, hit: number, shielded: boolean }[]){
+    step(dt: number, enemies: Enemy[]){
         const { position, lean, velocity } = this.player;
         const strain = lean.length() * this.weight * 0.3 + velocity.length() * this.weight * 0.024;
         this.danger = Math.max(0, this.danger + dt * (strain > 1 ? this.build.effect('balance') : -1.6 / (1 + this.weight * 0.1)));
@@ -121,6 +122,14 @@ export class Cargo{
         for(const item of [...this.items]){
             item.lock -= dt;
             item.age += dt;
+            if(item.carrier){
+                if(item.carrier.hp > 0 && item.age < 12){
+                    item.mesh.position.copy(item.carrier.mesh.position).y = 0.58;
+                    continue;
+                }
+                item.carrier = undefined;
+                item.age = 19;
+            }
             if(item.age > 18 && item.mesh.position.distanceToSquared(item.home) > 0.01){
                 item.mesh.position.copy(item.home);
                 item.v.setScalar(0);
@@ -145,6 +154,11 @@ export class Cargo{
                 p.y = y;
                 const target = item.thrown && enemies.find(e => !e.shielded && e.mesh.position.distanceTo(p) < 1.2);
                 if(target){
+                    if(target.role === 'firewall'){
+                        target.stun = item.kind === 2 ? 2.5 : 1;
+                        target.wind = target.lunge = 0;
+                        target.accessory!.visible = false;
+                    }
                     target.hp -= CARGO[item.kind].weight * 2 * this.build.effect('throw');
                     target.hit = 0.2;
                     item.thrown = false;

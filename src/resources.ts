@@ -1,5 +1,6 @@
-﻿import { Group, Vector3 } from 'three';
-import { model, beep } from './assets';
+import { Group, Vector3 } from 'three';
+import { friendly } from './friendly';
+import { beep } from './assets';
 import { startingRam } from './campaign';
 import { Controller, clear } from './motion';
 import { Cargo } from './cargo';
@@ -16,9 +17,11 @@ export class Resources{
     premium = 0;
     cooldown = 0;
     peak = false;
-    drone = model('enemy-flying', 0.55);
+    drone = friendly('PROXY', '#c593ff');
 
-    constructor(private player: Controller, private combat: Combat, private cargo: Cargo){}
+    constructor(private player: Controller, private combat: Combat, private cargo: Cargo){
+        this.drone.scale.setScalar(0.67);
+    }
 
     get used(){
         return this.combat.enemies.filter(e => !e.boss && e.hp > 0).length * 1.5 +
@@ -47,6 +50,13 @@ export class Resources{
         this.peak ||= high;
         if(high && this.cargo.weight && this.player.velocity.length() > 5.5) this.cargo.danger += dt * 2;
         if(this.mode === 3 && (this.premium -= dt) <= 0) this.mode = 0;
+        if(this.combat.escort){
+            this.drone.visible = true;
+            if(!this.drone.parent) live.add(this.drone);
+            this.drone.position.copy(this.combat.escort);
+            this.drone.rotation.set(0, 0, 0);
+            return;
+        }
         this.drone.visible = !!this.mode;
         if(!this.mode) return;
         if(!this.drone.parent) live.add(this.drone);

@@ -28,21 +28,16 @@ function objective(run: Run){
     const { mission, combat } = run;
     if(!run.deployed) return 'Practice freely / E at door to deploy';
     if(mission.overtime) return 'Submitted / upload bonus features';
-    if(run.sector && !run.boss){
-        if(run.sector === 2 && !mission.delivered.has('Credit')) return 'Upload a credit package';
-        if(run.sector === 2 && !run.resources.delegated) return 'Activate 3 Free / 4 Local / 5 Premium';
-        if(!run.ready) return run.area.cargo + ' ' + run.collected + '/' + run.area.count + ' / ' + combat.enemies.filter(e => !e.optional).length + ' hostiles';
-        return 'E at ' + ['', 'Restore', 'Verify', 'Deploy'][run.sector] + ' terminal';
-    }
+    if(run.sector && !run.boss) return run.operations.status;
     if(mission.status[run.stage] === 'available') return 'Enter through the green gate';
     if(run.stage < 2){
         const wave = run.encounters.wave;
-        return mission.summary + ' / ' + (run.cleared ? 'Clear' : 'Wave ' + wave + '/' + mission.current.waves + ' / ' + combat.enemies.length + ' left');
+        return (mission.summary || 'Clear Compute') + ' / ' + (run.cleared ? 'Clear' : 'Wave ' + wave + '/' + mission.current.waves + ' / ' + combat.enemies.length + ' left');
     }
     if(!mission.compiling) return 'E at compiler / defend within 9 m';
     if(run.boss?.alert) return run.boss.alert;
     if(run.boss?.enemy.shielded) return 'Install ' + run.keyTag + ' at terminal';
-    if(run.buildReady) return run.final ? 'Submit final build' : 'Recover build / carry to dock';
+    if(run.buildReady) return run.final ? (run.operations.extracting ? 'Extract / submit final build' : 'Recover build at entrance') : 'Recover build / carry to dock';
     return 'Compile ' + Math.floor(mission.elapsed / run.area.seconds * 100) + '% / ' +
         (mission.elapsed >= run.area.seconds ? 'Defeat boss' : 'Stay within 9 m');
 }
@@ -77,7 +72,7 @@ export function hud(run: Run){
             cargo.stack.map(i => i.tag + (i.damaged ? '  damaged' : '')).join('\n'));
     }
     const gun = combat.gun;
-    const ammo = gun < 0 ? 'Hands occupied' : (combat.reload > 0 ? 'Reloading' : gun ? 'Sidearm' : 'Repeater') +
+    const ammo = gun < 0 ? 'Hands occupied' : (combat.reload > 0 ? 'Reloading' : ['Repeater', 'Sidearm', '6 Scattergun', '7 Pulse Cannon'][gun]) +
         ' &nbsp; <b>' + combat.ammo[gun] + '</b> / ' + combat.capacity[gun];
     if($('ammo').innerHTML !== ammo) $('ammo').innerHTML = ammo;
     $('hit').hidden = combat.marker <= 0;
@@ -98,11 +93,14 @@ export function hud(run: Run){
         tip = cargo.stack.some(i => i.tag === run.keyTag) ? (run.byCompiler ? 'E   Install fuse' : 'Bring fuse to compiler') : 'Q   Free hands for fuse';
     }
     if(run.final && !run.boss && cargo.atDock && cargo.stack.length) tip = 'E   Assemble release';
-    if(run.quests.npc) tip = 'E   ' + run.quests.npc;
+    if(run.quests.npc && (!run.sector || !cargo.near())) tip = 'E   ' + run.quests.npc;
     if(cargo.near()?.tag === 'Decoy' && !cargo.atDock) tip = 'Unsigned decoy / skip';
     if(run.sector === 2 && run.boss?.enemy.shielded && cargo.mode){
         tip = cargo.stack.some(i => i.tag === run.keyTag) ? (run.byCompiler ? 'E   Verify key' : 'Return key to Verify') : 'Q   Free hands for key';
     }
+    if(run.sector === 1 && cargo.atDock && cargo.stack.some(item => item.tag === 'RAM')) tip = 'Bring RAM to Cooling';
+    if(run.operations.prompt) tip = run.operations.prompt;
+    if(run.sector === 2 && cargo.near()?.tag === 'Signed' && run.operations.protectedTime >= 12) tip = 'E   Verify signed module';
     write('prompt', tip);
 }
 

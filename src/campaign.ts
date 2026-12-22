@@ -15,7 +15,7 @@ Emergency recovery protocol initiated.`;
 export const campaign = [
     {
         name: 'Workspace', title: 'Recover Your Work', guide: 'C0DEX', color: '#60ffce',
-        missions: ['Lost Files', 'Missing Dependencies', 'Build Attempt', 'Critical Error'],
+        missions: ['Lost Files', 'Clean Workspace', 'Build Attempt', 'System Crash'],
         boss: 'System Crash', seconds: 38, cargo: '', count: 0,
         optional: ['Documentation Matters', 'Clean Workspace', 'One Last Feature'],
         opening: `C0DEX: You're awake. Excellent. We have a situation.
@@ -28,8 +28,8 @@ C0DEX: Next stop: the Memory Bank. Let's find out what's eating your RAM.`
     },
     {
         name: 'Memory Bank', title: 'Not Responding', guide: 'CACHE', color: '#55bcff',
-        missions: ['Background Activity', 'Memory Recovery', 'Resource Optimization', 'Memory Leak'],
-        boss: 'Memory Leak', seconds: 22, cargo: 'RAM', count: 3,
+        missions: ['Background Activity', 'Memory Recovery', 'Cooling Failure', 'Memory Leak'],
+        boss: 'Memory Leak', seconds: 22, cargo: 'RAM', count: 1,
         optional: ['Task Manager', 'Emergency Cleanup', 'Keep Everything Open'],
         opening: `CACHE: Welcome to the Memory Bank. Please ignore the alarm. It's been doing that all morning.
 CACHE: Your available memory is disappearing faster than I can recover it.
@@ -65,7 +65,7 @@ C0DEX: You did it. And you didn't even need all those extra features.`
 
 export const sideGoals: Record<string, string> = {
     'Documentation Matters': 'Upload docs in rear Storage',
-    'Clean Workspace': 'Clear rear Storage / reroll',
+    'Clean Workspace': 'Rear Storage / bonus reroll',
     'One Last Feature': 'Ask PATCH before deploying',
     'Task Manager': 'Clear east aisle / +2 GB',
     'Emergency Cleanup': 'Deliver a fourth RAM module',
@@ -76,7 +76,7 @@ export const sideGoals: Record<string, string> = {
 };
 
 export const guidance = [
-    'C0DEX: Upload files in Storage, then haul modules and dependencies in Compute.',
+    'C0DEX: Upload files in Storage, then clear the processes in Compute.',
     'CACHE: At 75% RAM, sprinting strains your load. Kill processes or unload with Q.',
     'PROXY: 3 Free, 4 Local (2 GB), 5 Premium (2 credits / 20s). Press again to stop. Verify teal Signed modules only.',
     'C0DEX: Assemble two release components, defend deployment, then carry the build to Submit.'
