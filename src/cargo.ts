@@ -7,6 +7,7 @@ import { Build } from './upgrades';
 type Item = { tag: string, home: Vec, age: number, kind: number, mesh: Group, v: Vec, lock: number, thrown: boolean, damaged: boolean };
 const ring = new RingGeometry(0.69, 0.73, 40, 1, 0, 1.34);
 const signal = new MeshBasicMaterial({ color: 0xffc455 });
+const falseSignal = new MeshBasicMaterial({ color: 0xff4545 });
 const bonus = new MeshBasicMaterial({ color: 0x62ffbc });
 export const modes = ['Backpack', 'Sidearm only', 'Both hands'];
 export class Cargo{
@@ -22,7 +23,7 @@ export class Cargo{
         const mesh = new Group();
         mesh.add(model(crates[kind], w, h, d));
         for(let i = 0; i < 4; i++){
-            const arc = new Mesh(ring, tag === 'Feature' ? bonus : signal);
+            const arc = new Mesh(ring, tag === 'Decoy' ? falseSignal : ['Signed', 'Verified key', 'Feature'].includes(tag) ? bonus : signal);
             arc.rotation.set(-Math.PI / 2, 0, i * Math.PI / 2);
             arc.scale.setScalar(w + 0.11);
             arc.position.y = 0.012 - h / 2;
@@ -59,6 +60,10 @@ export class Cargo{
     }
 
     pickUp(item: Item){
+        if(item.tag === 'Decoy'){
+            beep(110, 0.25);
+            return;
+        }
         if(this.stack.length >= MAX_STACK || (item.kind && this.mode)) return;
         this.items.splice(this.items.indexOf(item), 1);
         if(item.kind) this.stack.push(item);

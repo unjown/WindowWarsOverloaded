@@ -13,11 +13,15 @@ export class SystemCrash{
     zone = new T.Mesh(ring, warning);
     timer = 2;
     pattern = 0;
+    hazards: { mesh: T.Mesh, life: number }[] = [];
+    leech = false;
+    dropped = false;
     fused = false;
     aim = new T.Vector3();
     alert = '';
 
-    constructor(private combat: Combat, private player: Controller, live: T.Group){
+    constructor(private combat: Combat, private player: Controller, private live: T.Group, private sector = 0){
+        this.fused = sector === 1 || sector === 3;
         this.enemy = combat.spawnEnemy(0, 1, true, false, true);
         const { mesh } = this.enemy;
         mesh.scale.setScalar(1.55);
@@ -40,9 +44,18 @@ export class SystemCrash{
             e.shielded = true;
         }
         if(e.hp <= 0){
+            for(const hazard of this.hazards) this.live.remove(hazard.mesh);
+            this.hazards = [];
             this.zone.visible = false;
             this.alert = '';
             return;
+        }
+        for(const hazard of [...this.hazards]){
+            hazard.life -= dt;
+            if(hazard.life <= 0){
+                this.live.remove(hazard.mesh);
+                this.hazards.splice(this.hazards.indexOf(hazard), 1);
+            }else if(hazard.life < 6 && hazard.mesh.position.distanceTo(p) < 2.25) this.combat.hurt(7, m);
         }
         this.timer -= dt;
         m.y = 1.8 + Math.sin(this.timer * 3) * 0.18;
@@ -50,15 +63,23 @@ export class SystemCrash{
         if(this.timer <= 1.3 && !this.alert){
             this.aim.copy(p).setY(p.y + 1.2).sub(m).normalize();
             this.zone.position.set(p.x, 0.045, p.z);
-            this.zone.visible = this.pattern % 2 === 0;
+            this.zone.visible = this.sector === 3 || this.pattern % 2 === 0;
             this.alert = this.zone.visible ? 'Exit red circle' : 'Volley · strafe';
+            if(this.sector === 1 && this.zone.visible) this.alert = 'RAM parasite / move or purge with Q';
             e.warning.visible = true;
             beep(360, 0.32);
         }
         if(this.timer > 0) return;
         if(this.zone.visible){
+            if(this.sector === 3){
+                const mesh = this.zone.clone();
+                mesh.scale.setScalar(0.92);
+                this.live.add(mesh);
+                this.hazards.push({ mesh, life: 6.8 });
+            }
             if(Math.hypot(p.x - this.zone.position.x, p.z - this.zone.position.z) < 2.5){
-                this.combat.hurt(18, m);
+                if(this.sector === 1) this.leech = true;
+                this.combat.hurt(this.sector === 1 ? 10 : 18, m);
                 this.combat.disrupted = true;
             }
         }else{
@@ -67,6 +88,6 @@ export class SystemCrash{
         e.warning.visible = this.zone.visible = false;
         this.alert = '';
         this.pattern++;
-        this.timer = e.hp < bossHealth / 2 ? 2.6 : 3.4;
+        this.timer = this.sector === 3 ? Math.max(1.85, 3 - this.pattern * 0.23) : e.hp < bossHealth / 2 ? 2.6 : 3.4;
     }
 }

@@ -5,7 +5,7 @@ import { solid, buildPaths } from './motion';
 export const dock = new T.Vector3(0, 0, -9);
 const unit = new T.BoxGeometry();
 const materials = new Map<number, T.Material>();
-const hall = new T.Group();
+export let hall = new T.Group();
 export function panel(x: number, y: number, z: number, w: number, h: number, d: number, finish: number | T.Material){
     if(typeof finish === 'number' && !materials.has(finish)) materials.set(finish, new T.MeshStandardMaterial({ color: finish }));
     const mesh = new T.Mesh(unit, typeof finish === 'number' ? materials.get(finish) : finish);
@@ -43,7 +43,7 @@ export function sign(label: string, x: number, y: number, z: number, yaw: number
     hall.add(face);
 }
 
-function floor(){
+export function floor(){
     const map = paint(c => {
         c.fillStyle = '#414e5d';
         c.fillRect(0, 0, 3600, 2400);
@@ -282,4 +282,9 @@ export function buildArena(scene: T.Scene){
     sign('↑  UPLOAD', 0, 1.56, -8.19, 0, '#62ffbc', 2.15);
     for(let i = 0; i < 9; i++) panel((i - 4) * 0.23, 1.14, -8.18, 0.17, 0.09, 0.05, green);
     buildPaths();
+}
+
+
+export function selectHall(group: T.Group){
+    hall = group;
 }

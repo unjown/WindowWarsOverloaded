@@ -1,4 +1,4 @@
-﻿*{box-sizing:border-box}
+*{box-sizing:border-box}
 body{margin:0;background:#101a26;color:#f5f8f6;font:600 clamp(14px,1.15vw,19px) Arial,sans-serif;overflow:hidden}
 canvas{display:block}
 [hidden]{display:none!important}
@@ -53,3 +53,13 @@ meter::-webkit-meter-optimum-value{background:#69ffcd}
 #options button:hover{background:#354f61}
 small{display:block;color:white;font:normal 14px Arial;text-transform:none;letter-spacing:0;margin-top:6px}
 #reroll{margin-top:8px}
+#terminal{position:fixed;inset:0;margin:0;padding:12vh 9vw;background:#08131efc;color:#69ffcd;font:600 clamp(16px,2vw,28px)/1.65 monospace;white-space:pre-wrap}
+#resources,#optional,#dialogue{white-space:pre-line;line-height:1.4}
+#resources{right:3%;bottom:21%;text-align:right}
+#optional{left:3%;top:21%;font-size:.92em}
+#dialogue{left:3%;bottom:24%;max-width:min(42vw,480px);text-transform:none;font:600 14px/1.42 Arial;background:#08131ee8}
+#menu article{max-width:min(86vw,790px)}
+#menu.brief #controls,#menu.brief label{display:none}
+#menu.brief #msg{background:#08131ec9;padding:1em;border-left:3px solid #69ffcd}
+#msg{max-width:580px}
+#menu:has(#msg) article:has(#go:not(:disabled)) h1{font-size:clamp(40px,9vh,96px)}

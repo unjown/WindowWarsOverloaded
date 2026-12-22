@@ -6,11 +6,51 @@ import { Combat } from './combat';
 import { DEADLINE } from './config';
 import { Encounters } from './encounters';
 import { Controller } from './motion';
-import { compiler, compileSeconds, Objectives } from './objectives';
+import { campaign, extension, grade, guidance, record } from './campaign';
+import { Resources } from './resources';
+import { Quests } from './quests';
+import { compiler, Objectives } from './objectives';
 import { Build, Upgrade, upgrades } from './upgrades';
 
 export class Run{
+    sector = 0;
+    transitioning = false;
+    grade = 'F';
+    resources: Resources;
+    quests = new Quests(this);
     mission = new Objectives();
+
+    get area(){
+        return campaign[this.sector];
+    }
+
+    get final(){
+        return this.sector === campaign.length - 1;
+    }
+
+    get collected(){
+        return this.mission.delivered.get(this.area.cargo) ?? 0;
+    }
+
+    get ready(){
+        return this.cleared && this.collected >= this.area.count && (this.sector !== 2 || (this.mission.delivered.has('Credit') && this.resources.delegated));
+    }
+
+    get keyTag(){
+        return this.sector === 2 ? 'Verified key' : 'Fuse';
+    }
+
+    get missionNumber(){
+        if(!this.sector) return this.stage === 2 && this.mission.compiling ? 3 : Math.max(0, this.stage);
+        if(this.sector === 1) return !this.cleared ? 0 : !this.ready ? 1 : this.boss ? 3 : 2;
+        if(this.sector === 2) return !this.mission.delivered.has('Credit') ? 0 : !this.resources.delegated ? 1 : this.boss ? 3 : 2;
+        return !this.ready ? 0 : !this.boss ? 1 : this.buildReady ? 3 : 2;
+    }
+
+    get buildReady(){
+        return !!this.boss && this.boss.enemy.hp <= 0 && this.mission.elapsed >= this.area.seconds;
+    }
+
     build = new Build();
     player = new Controller();
     cargo: Cargo;
@@ -36,6 +76,7 @@ export class Run{
         this.cargo = new Cargo(live, this.player, this.build);
         this.combat = new Combat(live, this.player, this.build);
         this.encounters = new Encounters(this.combat, this.player, this.random);
+        this.resources = new Resources(this.player, this.combat, this.cargo);
         this.cargo.add(0, -1, 16);
         this.cargo.add(1, 1.5, 15);
         this.cargo.add(2, -2.1, 14.6);
@@ -68,20 +109,23 @@ export class Run{
             cargo.add(2, 12, 3);
             cargo.add(2, 8, -6);
         }
-        if(i < 2) cargo.add(1, i ? 15 : -15, this.random() < 0.5 ? -4 : 4, 'Feature');
+        if(!i) cargo.add(0, -14.8, -5.5, 'Documentation');
+        if(i === 1) cargo.add(1, 15, this.random() < 0.5 ? -4 : 4, 'Feature');
         beep(640);
     }
 
     interact(){
         const { mission, cargo, combat } = this;
+        if(this.quests.talk()) return;
         if(!this.deployed && this.byDoor){
+            this.quests.say('C0DEX: Remember: we need a working project, not a perfect one.');
             cargo.clearPractice();
             this.deployed = true;
             mission.status[0] = 'available';
             return;
         }
         if(this.boss?.enemy.shielded && this.byCompiler){
-            const fuse = cargo.stack.findIndex(item => item.tag === 'Fuse');
+            const fuse = cargo.stack.findIndex(item => item.tag === this.keyTag);
             if(fuse >= 0){
                 cargo.stack.splice(fuse, 1);
                 this.boss.enemy.shielded = false;
@@ -90,17 +134,18 @@ export class Run{
                 return;
             }
         }
-        if(this.stage === 2 && this.byCompiler && !mission.compiling && mission.status[2] === 'active'){
+        if((!this.sector || this.ready) && this.stage === 2 && this.byCompiler && !mission.compiling && mission.status[2] === 'active'){
             mission.compiling = true;
-            this.boss = new SystemCrash(combat, this.player, this.live);
+            this.boss = new SystemCrash(combat, this.player, this.live, this.sector);
             this.bonusTimer = 9;
             return;
         }
         if(cargo.atDock && cargo.stack.length){
             const tags = cargo.stack.map(item => item.tag);
-            if(tags.includes('Fuse')) return;
+            if(tags.includes(this.keyTag)) return;
             mission.deliver(tags);
-            if(tags.includes('Feature')){
+            this.quests.delivery(tags);
+            if(tags.includes('Feature') && (mission.overtime || !this.quests.pressure)){
                 this.rerolls++;
                 combat.score += 500;
             }
@@ -113,10 +158,50 @@ export class Run{
         this.build.chosen.add(upgrade);
         this.choices = [];
         this.combat.hp = Math.min(100, this.combat.hp + 25);
-        if(this.mission.submitted) return;
+        if(this.mission.submitted || this.transitioning) return;
         this.mission.index++;
         this.mission.status[this.stage] = 'available';
         this.cargo.terminal.set(100, 0, 100);
+    }
+
+    travel(){
+        if(!this.transitioning || this.choices.length) return;
+        this.transitioning = false;
+        this.sector++;
+        record(this.sector);
+        this.mission = new Objectives();
+        this.mission.index = 2;
+        this.mission.status[2] = 'active';
+        this.boss = undefined;
+        this.cleared = false;
+        this.resources.peak = false;
+        this.resources.parasites = 0;
+        this.quests.sideTargets = [];
+        this.quests.contract = this.quests.pressure = false;
+        this.live.clear();
+        this.combat.enemies = [];
+        this.combat.shots = [];
+        this.combat.tracer.visible = false;
+        this.live.add(this.combat.tracer);
+        this.cargo.clearPractice();
+        this.cargo.terminal.copy(this.mission.current.terminal);
+        this.player.position.set(0, 0, 9);
+        this.player.velocity.setScalar(0);
+        this.player.yaw = this.player.lift = 0;
+        this.player.pitch = -0.09;
+        this.combat.equip(0);
+        const tag = this.area.cargo;
+        if(this.sector === 2){
+            this.cargo.add(0, 0, 6, 'Credit');
+            this.cargo.add(1, -2, 2, 'Decoy');
+            this.cargo.add(0, 8, 5, 'Context');
+        }
+        this.cargo.add(1, -2, 4, tag);
+        this.cargo.add(this.final ? 2 : 1, 2, 1, tag);
+        if(!this.final) this.cargo.add(1, 2, -4, tag);
+        if(this.sector === 1) this.cargo.add(1, 9, 0, tag);
+        this.encounters.spawn(2, this.sector === 1 ? 5 : 3, true);
+        this.quests.say(guidance[this.sector], 7);
     }
 
     overtime(){
@@ -128,7 +213,10 @@ export class Run{
 
     step(dt: number){
         const { mission, combat, cargo, player } = this;
-        if(!this.deployed || this.choices.length) return;
+        this.quests.step(dt);
+        if(!this.deployed || this.choices.length || this.transitioning) return;
+        if(combat.hp <= 0) return;
+        if(this.sector) this.resources.step(dt, this.live);
         this.time -= dt;
         if(player.position.z < 11.3) this.sealed = true;
         if(combat.disrupted){
@@ -139,7 +227,7 @@ export class Run{
         if(mission.overtime){
             this.bonusTimer -= dt;
             if(this.bonusTimer <= 0){
-                this.encounters.spawn(2, 5);
+                this.encounters.spawn(2, 5, true);
                 if(cargo.items.filter(item => item.tag === 'Feature').length < 4){
                     cargo.add(1, this.random() < 0.5 ? -2 : 2, 1 + this.random() * 6, 'Feature');
                 }
@@ -153,28 +241,51 @@ export class Run{
         }
         if(mission.status[i] !== 'active') return;
         if(i < 2) this.cleared = this.encounters.step(i, dt);
-        else if(this.boss){
+        else if(this.sector && !this.boss){
+            if(!this.cleared && !combat.enemies.some(e => !e.optional)){
+                this.cleared = true;
+                if(this.sector === 1 && this.resources.peak) this.quests.reward('Keep Everything Open');
+                if(this.sector === 2) this.resources.credits++;
+            }
+            return;
+        }else if(this.boss){
             const wasShielded = this.boss.enemy.shielded;
             this.boss.step(dt);
+            if(this.boss.leech){
+                this.resources.parasites = Math.min(2, this.resources.parasites + 1);
+                this.boss.leech = false;
+            }
             if(!wasShielded && this.boss.enemy.shielded){
-                cargo.add(1, 2.2, -5.2, 'Fuse');
+                cargo.add(1, 2.2, -5.2, this.keyTag);
+                if(this.sector === 2) cargo.add(1, 0, -4, 'Decoy');
                 beep(180, 0.4);
             }
             this.bonusTimer -= dt;
-            if(this.bonusTimer <= 0 && mission.elapsed < compileSeconds){
-                this.encounters.spawn(2, 2);
+            if(this.bonusTimer <= 0 && mission.elapsed < this.area.seconds){
+                this.encounters.spawn(2, 2, !!this.sector);
                 this.bonusTimer = 10;
             }
-            if(player.position.distanceTo(compiler) <= 9) mission.elapsed = Math.min(compileSeconds, mission.elapsed + dt);
-            if(!this.cleared && mission.elapsed >= compileSeconds && this.boss.enemy.hp <= 0){
+            if(player.position.distanceTo(compiler) <= 9) mission.elapsed = Math.min(this.area.seconds, mission.elapsed + dt);
+            if(this.buildReady && !this.boss.dropped){
+                this.boss.dropped = true;
                 this.cleared = true;
-                cargo.add(2, -1.8, -5.6, 'Build');
+                if(!this.sector || this.final) cargo.add(2, -1.8, -5.6, 'Build');
+                else mission.deliver(['Build']);
                 beep(840);
             }
         }
         if(!this.cleared || !mission.fulfilled) return;
         mission.status[i] = 'completed';
-        mission.submitted = i === 2;
+        if(i === 2){
+            if(this.sector === 2 && !this.resources.spent) this.quests.reward('Free Tier Only');
+            mission.submitted = this.final;
+            this.transitioning = !this.final;
+            record(this.sector, true, this.final);
+            if(this.final){
+                this.grade = grade(this.time, this.quests.done.size, this.resources.spent, combat.hp, combat.score);
+                combat.score += Math.ceil(this.time) * 10;
+            }else this.time += extension;
+        }
         combat.score += 500;
         this.choices = this.build.draw(this.random);
         beep(920, 0.3);
@@ -201,10 +312,18 @@ export class Run{
             return ['Enter', this.stage === 2 ? compiler : new Vector3(this.stage ? 7 : -7, 0, 6)];
         }
         if(this.boss?.enemy.shielded){
-            const fuse = cargo.items.find(item => item.tag === 'Fuse');
-            return fuse ? ['Fuse', fuse.mesh.position] : ['Insert', compiler];
+            const fuse = cargo.items.find(item => item.tag === this.keyTag);
+            return fuse ? [this.keyTag, fuse.mesh.position] : ['Insert', compiler];
         }
-        if(this.stage === 2 && !this.cleared) return ['Compile', compiler];
+        if(this.sector && !this.boss){
+            if(cargo.stack.length) return [this.final ? 'Assemble' : 'Upload', cargo.terminal];
+            const tag = this.sector === 2 && !mission.delivered.has('Credit') ? 'Credit' : this.area.cargo;
+            const next = cargo.items.find(item => item.tag === tag);
+            if(next && (this.collected < this.area.count || tag === 'Credit')) return [tag, next.mesh.position];
+            const enemy = this.combat.enemies.find(e => !e.optional);
+            if(enemy) return ['Hostile', enemy.mesh.position];
+        }
+        if(this.stage === 2 && !this.buildReady) return [['Compile', 'Restore', 'Verify', 'Deploy'][this.sector], compiler];
         if(mission.overtime && !cargo.mode){
             const feature = cargo.items.find(item => item.tag === 'Feature');
             if(feature) return ['Feature', feature.mesh.position];
@@ -215,6 +334,6 @@ export class Run{
             const enemy = this.combat.enemies[0];
             if(enemy) return ['Hostile', enemy.mesh.position];
         }
-        return [this.stage === 2 ? 'Submit' : 'Upload', cargo.terminal];
+        return [this.final ? 'Submit' : 'Upload', cargo.terminal];
     }
 }

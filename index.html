@@ -1,4 +1,4 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="en">
 <head>
     <meta charset="utf-8">
@@ -8,7 +8,11 @@
     <link rel="stylesheet" href="./src/style.css">
 </head>
 <body>
+    <pre id="terminal" hidden></pre>
     <main id="hud" hidden>
+        <section id="resources" hidden></section>
+        <section id="dialogue" hidden></section>
+        <section id="optional" hidden></section>
         <section id="project"><span id="sector"></span><div id="quota"></div></section>
         <section id="boss" hidden></section><section id="timer"></section>
         <section id="way"></section>
@@ -26,9 +30,11 @@
     </article></div>
     <div id="menu">
         <article>
-            <header>DISPATCH &nbsp; / &nbsp; FACILITY 00</header>
+            <header>OPERATION SHIP</header>
             <h1>WINDOW WARS<br><em>OVERLOADED</em></h1>
-            <p id="msg">Recover source files and dependencies, defend the compiler and submit the build. Your 7:30 deadline starts at deployment.</p>
+            <p id="msg">Too many tasks. Not enough memory. One deadline.
+One last feature froze your computer. Now you're inside it. Recover your hackathon project and ship it.</p>
+            <label id="loadout" hidden>Veteran loadout / start with sidearm<input type="checkbox" id="sidearm"></label>
             <button id="go" disabled>Loading facility…</button>
             <button id="extra" hidden>Overtime</button><button id="restart" hidden>Restart</button>
             <div id="controls">

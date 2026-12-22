@@ -1,6 +1,6 @@
 import { Box3, Ray, Vector3 as Vec } from 'three';
 
-const solids: Box3[] = [];
+export const solids: Box3[] = [];
 export function solid(x: number, z: number, width: number, depth: number, height = 6){
     const box = new Box3(new Vec(x - width / 2, 0, z - depth / 2), new Vec(x + width / 2, height, z + depth / 2));
     solids.push(box);

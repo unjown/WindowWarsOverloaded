@@ -7,6 +7,8 @@ import { createGates } from './gates';
 import { $, hud, showChoices } from './hud';
 import { Controller, keys } from './motion';
 import { View } from './view';
+import { campaign, ending, intro, record } from './campaign';
+import { facilities } from './facilities';
 import { buildArena } from './world';
 
 const renderer = new T.WebGLRenderer({ antialias: true });
@@ -21,7 +23,8 @@ const camera = new T.PerspectiveCamera(76, 1, 0.04, 85);
 const go = $('go') as HTMLButtonElement;
 const sensitivity = $('sensitivity') as HTMLInputElement;
 let view: View, player: Controller, cargo: Cargo, combat: Combat;
-let state: 'title' | 'play' | 'pause' | 'over' | 'upgrade' = 'title';
+let state: 'title' | 'play' | 'pause' | 'over' | 'upgrade' | 'intro' | 'briefing' = 'title';
+let switchRoom: ReturnType<typeof facilities>, introTime = 0;
 let run: Run, gates: ReturnType<typeof createGates>;
 let firing = false, pendingReset = true;
 
@@ -35,9 +38,14 @@ function resize(){
 
 function reset(){
     live.clear();
+    switchRoom(0);
     run = new Run(live);
     ({ player, cargo, combat } = run);
     gates(-1, 0);
+    if(record(0) && ($('sidearm') as HTMLInputElement).checked){
+        combat.selected = 1;
+        combat.equip(0);
+    }
     $('extra').hidden = true;
 }
 
@@ -45,6 +53,7 @@ function menu(result?: string){
     firing = false;
     keys.clear();
     state = result ? 'over' : 'pause';
+    $('menu').classList.remove('brief');
     $('menu').hidden = false;
     $('hud').hidden = true;
     $('restart').hidden = !!result;
@@ -59,8 +68,14 @@ function menu(result?: string){
     }catch{}
     $('extra').hidden = !result || !submitted || run.mission.overtime;
     $('msg').textContent = (result || 'Paused') + '  /  ' + combat.score + ' points  /  Best ' + best +
-        '\n' + (submitted ? 'Project submitted' : run.mission.current.name) + '  /  ' +
+        '\n' + (submitted ? 'Project submitted' : run.deployed ? run.area.name + ' / ' + run.area.missions[run.missionNumber] : 'Dispatch') + '  /  ' +
         ([...run.build.chosen].map(u => u.name).join(' + ') || 'Standard loadout') + '\nRun ' + run.seed.toString(16).toUpperCase();
+    if(result){
+        const title = ending(run.grade, run.final && run.buildReady, combat.hp <= 0, run.quests.done.size);
+        $('msg').textContent = title + '\nGrade ' + run.grade + ' / ' + run.quests.done.size + ' optional quests\n' +
+            (submitted && !run.mission.overtime ? run.area.closing + '\n' : '') + $('msg').textContent;
+        $('loadout').hidden = !record(run.sector);
+    }
     go.textContent = result ? 'Play again' : 'Resume';
     if(document.pointerLockElement) document.exitPointerLock();
 }
@@ -78,12 +93,20 @@ function lockError(){
 document.addEventListener('pointerlockerror', lockError);
 document.addEventListener('pointerlockchange', () => {
     if(document.pointerLockElement === canvas){
-        if(pendingReset) reset();
-        state = 'play';
+        if(pendingReset){
+            reset();
+            state = 'intro';
+            introTime = 0;
+            $('terminal').hidden = false;
+        }else state = 'play';
+        pendingReset = false;
         $('menu').hidden = true;
-        $('hud').hidden = false;
+        $('hud').hidden = state !== 'play';
         go.blur();
-    }else if(state === 'play') menu();
+    }else if(state === 'intro' || state === 'play'){
+        $('terminal').hidden = true;
+        menu();
+    }
 });
 $('extra').onclick = () => {
     run.overtime();
@@ -91,9 +114,23 @@ $('extra').onclick = () => {
     $('extra').hidden = true;
     request(false);
 };
-go.onclick = () => request(state !== 'pause');
+go.onclick = () => {
+    if(state === 'briefing'){
+        run.travel();
+        switchRoom(run.sector);
+        state = 'pause';
+    }
+    request(state !== 'pause');
+};
+
+function skipIntro(){
+    state = 'play';
+    $('terminal').hidden = true;
+    $('hud').hidden = false;
+    run.quests.say(campaign[0].opening, 25);
+}
 $('restart').onclick = () => request(true);
-for(const input of document.querySelectorAll('input')){
+for(const input of document.querySelectorAll<HTMLInputElement>('input[type=range]')){
     input.oninput = () => {
         input.nextElementSibling!.textContent = input.value;
         if(input.id === 'fov'){
@@ -118,6 +155,7 @@ addEventListener('mousedown', e => {
 addEventListener('mouseup', () => firing = false);
 addEventListener('keyup', e => keys.delete(e.code));
 addEventListener('keydown', e => {
+    if(state === 'intro') return skipIntro();
     if(state !== 'play') return;
     if(['Tab', 'Space'].includes(e.code)) e.preventDefault();
     keys.add(e.code);
@@ -125,6 +163,14 @@ addEventListener('keydown', e => {
     if(e.code === 'KeyF') syncCamera();
     switch(e.code){
         case 'Escape': return menu();
+        case 'Enter': run.quests.remaining = 0; break;
+        case 'KeyT': run.quests.toggle(); break;
+        case 'Digit3':
+        case 'Digit4':
+        case 'Digit5': {
+            if(run.sector >= 2 && (run.sector > 2 || run.mission.delivered.has('Credit'))) run.resources.toggle(Number(e.code.slice(-1)) - 2);
+            break;
+        }
         case 'Space': player.jumpBuffer = 0.13; break;
         case 'Digit1': combat.selected = 0; break;
         case 'Digit2': combat.selected = 1; break;
@@ -132,6 +178,7 @@ addEventListener('keydown', e => {
         case 'KeyE': run.interact(); break;
         case 'KeyQ': {
             if(cargo.stack.length) combat.pulse();
+            run.resources.parasites = 0;
             cargo.unload();
             break;
         }
@@ -147,7 +194,7 @@ addEventListener('keydown', e => {
 });
 
 function step(dt: number){
-    gates(run.stage, dt, run.sealed);
+    if(!run.sector) gates(run.stage, dt, run.sealed);
     const falling = player.lift < -3;
     if(player.step(dt, cargo.weight * run.build.effect('light'))) sound('jump_a');
     if(falling && !player.position.y) sound('land', 0.2);
@@ -164,7 +211,15 @@ function step(dt: number){
         showChoices(run, () => {
             state = 'pause';
             if(run.mission.submitted) menu('Mission complete');
-            else{
+            else if(run.transitioning){
+                state = 'briefing';
+                $('menu').classList.add('brief');
+                $('menu').hidden = false;
+                $('restart').hidden = true;
+                const next = campaign[run.sector + 1];
+                $('msg').textContent = run.area.closing + '\n\n' + next.name + ' / ' + next.title + '\n' + next.opening;
+                go.textContent = 'Deploy / ' + next.name;
+            }else{
                 menu();
                 request(false);
             }
@@ -186,7 +241,11 @@ function frame(now: number){
     accumulator += Math.min(0.1, (now - last) / 1000);
     last = now;
     while(accumulator >= tick){
-        if(state === 'play') step(tick);
+        if(state === 'intro'){
+            introTime += tick;
+            $('terminal').textContent = intro.slice(0, Math.floor(introTime * 64)) + '\n\n[ Any key to skip ]';
+            if(introTime > 5) skipIntro();
+        }else if(state === 'play') step(tick);
         accumulator -= tick;
     }
     syncCamera();
@@ -207,6 +266,8 @@ load().then(() => {
     scene.add(live);
     buildArena(scene);
     gates = createGates();
+    switchRoom = facilities(scene);
+    $('loadout').hidden = !record(0);
     view = new View();
     reset();
     resize();

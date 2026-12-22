@@ -3,7 +3,7 @@ import { model, sound, beep } from './assets';
 import { Controller, clear, collide, range, waypoint } from './motion';
 import { Build } from './upgrades';
 
-export type Enemy = { shielded: boolean, boss: boolean, disrupt: boolean, stun: number, radius: number, mesh: T.Group, ranged: boolean, hp: number, timer: number, wind: number, lunge: number, dir: T.Vector3, hit: number, warning: T.Mesh };
+export type Enemy = { optional?: boolean, shielded: boolean, boss: boolean, disrupt: boolean, stun: number, radius: number, mesh: T.Group, ranged: boolean, hp: number, timer: number, wind: number, lunge: number, dir: T.Vector3, hit: number, warning: T.Mesh };
 type Shot = { disrupt: boolean, mesh: T.Mesh, v: T.Vector3, life: number };
 const orb = new T.SphereGeometry(0.18, 10, 8);
 const disruptorBand = new T.TorusGeometry(0.79, 0.045, 6, 24);
@@ -17,6 +17,7 @@ export class Combat{
     shots: Shot[] = [];
     hp = 100;
     score = 0;
+    kills = 0;
     invuln = 0;
     selected = 0;
     gun = 0;
@@ -169,6 +170,7 @@ export class Combat{
             if(e.hp <= 0){
                 this.live.remove(e.mesh);
                 this.enemies.splice(this.enemies.indexOf(e), 1);
+                this.kills++;
                 this.score += e.boss ? 1000 : 50;
                 if(this.hp > 0) this.hp = Math.min(100, this.hp + this.build.effect('heal', 0));
                 sound('enemy_destroy');

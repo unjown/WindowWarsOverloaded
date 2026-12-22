@@ -1,4 +1,4 @@
-﻿import { Vector3 } from 'three';
+import { Vector3 } from 'three';
 import { Combat } from './combat';
 import { Controller, collide } from './motion';
 import { MAX_ENEMIES } from './config';
@@ -9,9 +9,9 @@ export class Encounters{
     delay = 0;
     constructor(private combat: Combat, private player: Controller, private random: () => number){}
 
-    spawn(index: number, count: number){
+    spawn(index: number, count: number, facility = false){
         const sign = index === 0 ? -1 : 1;
-        const pads = index < 2 ? [[12, -6], [12, 6], [10, 0], [15, -4], [15, 4], [8, 6], [12, -2], [12, 2]]
+        const pads = facility ? [[-2, -3], [2, -4], [0, -6], [2, 2], [-2, 2], [1, 7], [-1, 7]] : index < 2 ? [[12, -6], [12, 6], [10, 0], [15, -4], [15, 4], [8, 6], [12, -2], [12, 2]]
             : [[0, 8], [3, 5], [-3, 5], [2, -5], [-2, -2], [2, 2], [-2, 8]];
         const enemies = this.combat.enemies;
         let spawned = 0;
@@ -29,7 +29,7 @@ export class Encounters{
     }
 
     step(index: number, dt: number){
-        if(this.combat.enemies.length) return false;
+        if(this.combat.enemies.some(e => !e.optional)) return false;
         if(this.wave >= sectors[index].waves) return true;
         this.delay -= dt;
         if(this.delay <= 0 && this.spawn(index, index + 3)){
